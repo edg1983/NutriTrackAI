@@ -10,11 +10,18 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.result.launch
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -22,21 +29,29 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -45,8 +60,18 @@ import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.format.TextStyle
 import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+enum class LogInputMode(val label: String, val emoji: String) {
+    PHOTO("Photo", "📸"),
+    TEXT("Text", "✍️"),
+    BARCODE("Barcode", "🏷️"),
+    HISTORY("History", "⚡")
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -56,15 +81,7 @@ class MainActivity : ComponentActivity() {
         val openFoodFactsService = OpenFoodFactsService()
 
         setContent {
-            MaterialTheme(
-                colorScheme = lightColorScheme(
-                    primary = Color(0xFF1B6B50),
-                    secondary = Color(0xFF2E8B57),
-                    tertiary = Color(0xFF0288D1),
-                    background = Color(0xFFF6F8F7),
-                    surface = Color.White
-                )
-            ) {
+            NutriTrackTheme {
                 NutriTrackApp(
                     repository = repository,
                     geminiService = geminiService,
@@ -86,8 +103,13 @@ fun NutriTrackApp(
     val scope = rememberCoroutineScope()
 
     var appState by remember { mutableStateOf(repository.loadState()) }
-    var selectedTab by remember { mutableIntStateOf(0) }
+    var selectedTab by remember { mutableIntStateOf(0) } // 0 = Today, 1 = Log Meal, 2 = Insights
+    var selectedDate by remember { mutableStateOf(LocalDate.now()) }
+    var activeLogMode by remember { mutableStateOf(LogInputMode.PHOTO) }
+    var pendingMealSlot by remember { mutableStateOf(MealSlot.defaultForHour(LocalTime.now().hour)) }
+    var showQuickLogSheet by remember { mutableStateOf(false) }
     var showGoalSettingsDialog by remember { mutableStateOf(false) }
+    var celebrationXp by remember { mutableStateOf<Int?>(null) }
 
     // Draft Meal for "Review & Adjust" Modal
     var pendingReviewMeal by remember { mutableStateOf<AiMealEstimate?>(null) }
@@ -102,132 +124,215 @@ fun NutriTrackApp(
         repository.saveState(updated)
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text("NutriTrack AI", fontWeight = FontWeight.Bold)
-                        Text(
-                            "Smart Calorie, Macro & Hydration Coach",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { showGoalSettingsDialog = true }) {
-                        Icon(Icons.Default.Settings, contentDescription = "Goals & API Key")
-                    }
-                }
+    fun triggerRecipeSuggestion() {
+        val summary = NutritionAnalyzer.summarizeDay(selectedDate, appState.meals, appState.waterLogs)
+        isGeneratingRecipe = true
+        scope.launch {
+            val result = geminiService.suggestMealRecipe(
+                apiKey = appState.customApiKey,
+                consumedCalories = summary.calories,
+                targetCalories = appState.dailyCalorieGoal,
+                consumedProtein = summary.proteinG,
+                consumedCarbs = summary.carbsG,
+                consumedFat = summary.fatG,
+                consumedFiber = summary.fiberG
             )
-        },
-        bottomBar = {
-            NavigationBar {
-                NavigationBarItem(
-                    selected = selectedTab == 0,
-                    onClick = { selectedTab = 0 },
-                    icon = { Icon(Icons.Default.Dashboard, contentDescription = null) },
-                    label = { Text("Today") }
-                )
-                NavigationBarItem(
-                    selected = selectedTab == 1,
-                    onClick = { selectedTab = 1 },
-                    icon = { Icon(Icons.Default.AddAPhoto, contentDescription = null) },
-                    label = { Text("Log Meal") }
-                )
-                NavigationBarItem(
-                    selected = selectedTab == 2,
-                    onClick = { selectedTab = 2 },
-                    icon = { Icon(Icons.Default.Insights, contentDescription = null) },
-                    label = { Text("Weekly Report") }
-                )
+            isGeneratingRecipe = false
+            result.onSuccess { recipe ->
+                suggestedRecipe = recipe
+            }.onFailure { err ->
+                Toast.makeText(
+                    context,
+                    err.localizedMessage ?: "Recipe suggestion failed.",
+                    Toast.LENGTH_LONG
+                ).show()
             }
         }
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        ) {
-            when (selectedTab) {
-                0 -> TodayDashboardScreen(
-                    appState = appState,
-                    onAddWater = { deltaMl ->
-                        val todayKey = LocalDate.now().toString()
-                        val current = appState.waterLogs[todayKey] ?: 0
-                        val next = (current + deltaMl).coerceAtLeast(0)
-                        updateState {
-                            it.copy(waterLogs = it.waterLogs + (todayKey to next))
-                        }
-                    },
-                    onDeleteMeal = { mealId ->
-                        updateState {
-                            it.copy(meals = it.meals.filterNot { m -> m.id == mealId })
-                        }
-                    },
-                    onOpenGoalDialog = { showGoalSettingsDialog = true },
-                    onSuggestRecipeClick = {
-                        val todayKey = LocalDate.now()
-                        val summary = NutritionAnalyzer.summarizeDay(todayKey, appState.meals, appState.waterLogs)
-                        isGeneratingRecipe = true
-                        scope.launch {
-                            val result = geminiService.suggestMealRecipe(
-                                apiKey = appState.customApiKey,
-                                consumedCalories = summary.calories,
-                                targetCalories = appState.dailyCalorieGoal,
-                                consumedProtein = summary.proteinG,
-                                consumedCarbs = summary.carbsG,
-                                consumedFat = summary.fatG,
-                                consumedFiber = summary.fiberG
-                            )
-                            isGeneratingRecipe = false
-                            result.onSuccess { recipe ->
-                                suggestedRecipe = recipe
-                            }.onFailure { err ->
-                                Toast.makeText(context, err.localizedMessage ?: "Recipe suggestion failed.", Toast.LENGTH_LONG).show()
+    }
+
+    val mascotStatus = remember(appState, selectedDate, celebrationXp) {
+        NutritionAnalyzer.evaluateMascotStatus(
+            state = appState,
+            selectedDate = selectedDate,
+            isCelebrating = celebrationXp != null
+        )
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            containerColor = BitePalColors.BackgroundCream,
+            topBar = {
+                if (selectedTab == 1) {
+                    TopAppBar(
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = BitePalColors.BackgroundCream
+                        ),
+                        navigationIcon = {
+                            IconButton(onClick = { selectedTab = 0 }) {
+                                Icon(
+                                    Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = "Back to Today",
+                                    tint = BitePalColors.TextPrimary
+                                )
+                            }
+                        },
+                        title = {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = "Log ${pendingMealSlot.emoji} ${pendingMealSlot.label}",
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = BitePalColors.TextPrimary
+                                )
+                            }
+                        },
+                        actions = {
+                            TextButton(onClick = { showQuickLogSheet = true }) {
+                                Text(
+                                    "Change Slot",
+                                    fontWeight = FontWeight.Bold,
+                                    color = BitePalColors.PrimaryEmerald
+                                )
                             }
                         }
+                    )
+                } else {
+                    GamifiedTopBar(
+                        species = appState.mascotSpecies,
+                        mascotName = appState.effectiveMascotName(),
+                        streakInfo = mascotStatus.streakInfo,
+                        level = mascotStatus.level,
+                        onSettingsClick = { showGoalSettingsDialog = true },
+                        onMascotClick = { showGoalSettingsDialog = true }
+                    )
+                }
+            },
+            bottomBar = {
+                BitePalBottomBar(
+                    selectedTab = selectedTab,
+                    onSelectToday = { selectedTab = 0 },
+                    onSelectInsights = { selectedTab = 2 },
+                    onCenterPlusClick = {
+                        pendingMealSlot = MealSlot.defaultForHour(LocalTime.now().hour)
+                        showQuickLogSheet = true
                     }
                 )
+            }
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                when (selectedTab) {
+                    0 -> TodayDashboardScreen(
+                        appState = appState,
+                        selectedDate = selectedDate,
+                        mascotStatus = mascotStatus,
+                        onSelectDate = { selectedDate = it },
+                        onAddWater = { deltaMl ->
+                            val dayKey = selectedDate.toString()
+                            val current = appState.waterLogs[dayKey] ?: 0
+                            val next = (current + deltaMl).coerceAtLeast(0)
+                            updateState {
+                                it.copy(waterLogs = it.waterLogs + (dayKey to next))
+                            }
+                        },
+                        onSetWaterMl = { exactMl ->
+                            val dayKey = selectedDate.toString()
+                            updateState {
+                                it.copy(waterLogs = it.waterLogs + (dayKey to exactMl.coerceAtLeast(0)))
+                            }
+                        },
+                        onDeleteMeal = { mealId ->
+                            updateState {
+                                it.copy(meals = it.meals.filterNot { m -> m.id == mealId })
+                            }
+                        },
+                        onOpenGoalDialog = { showGoalSettingsDialog = true },
+                        onOpenQuickLogForSlot = { slot ->
+                            pendingMealSlot = slot
+                            showQuickLogSheet = true
+                        },
+                        onSuggestRecipeClick = { triggerRecipeSuggestion() }
+                    )
 
-                1 -> LogMealScreen(
-                    apiKey = appState.customApiKey,
-                    previousMeals = appState.meals,
-                    customBarcodes = appState.customBarcodes,
-                    geminiService = geminiService,
-                    openFoodFactsService = openFoodFactsService,
-                    onAiEstimateReady = { estimate ->
-                        pendingReviewMeal = estimate
-                    },
-                    onSaveCustomBarcode = { newCustomBarcode ->
-                        updateState {
-                            it.copy(customBarcodes = it.customBarcodes + newCustomBarcode)
+                    1 -> LogMealScreen(
+                        apiKey = appState.customApiKey,
+                        activeMode = activeLogMode,
+                        onModeChange = { activeLogMode = it },
+                        selectedDate = selectedDate,
+                        targetSlot = pendingMealSlot,
+                        previousMeals = appState.meals,
+                        customBarcodes = appState.customBarcodes,
+                        geminiService = geminiService,
+                        openFoodFactsService = openFoodFactsService,
+                        onAiEstimateReady = { estimate ->
+                            pendingReviewMeal = estimate
+                        },
+                        onSaveCustomBarcode = { newCustomBarcode ->
+                            updateState {
+                                it.copy(customBarcodes = it.customBarcodes + newCustomBarcode)
+                            }
+                            Toast.makeText(
+                                context,
+                                "Saved '${newCustomBarcode.name}' to local barcode database!",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        },
+                        onError = { msg ->
+                            Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
                         }
-                        Toast.makeText(context, "Saved '${newCustomBarcode.name}' to local barcode database!", Toast.LENGTH_SHORT).show()
-                    },
-                    onError = { msg ->
-                        Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
-                    }
-                )
+                    )
 
-                2 -> WeeklyReportScreen(appState = appState)
+                    2 -> WeeklyReportScreen(appState = appState)
+                }
             }
         }
+
+        // Confetti & +XP celebration overlay on meal save
+        MealLoggedCelebrationOverlay(
+            visible = celebrationXp != null,
+            xpGained = celebrationXp ?: 25,
+            mascotName = appState.effectiveMascotName(),
+            onDismiss = { celebrationXp = null }
+        )
+    }
+
+    if (showQuickLogSheet) {
+        QuickLogBottomSheet(
+            species = appState.mascotSpecies,
+            mascotName = appState.effectiveMascotName(),
+            selectedSlot = pendingMealSlot,
+            onSelectSlot = { pendingMealSlot = it },
+            onChooseMode = { mode ->
+                activeLogMode = mode
+                showQuickLogSheet = false
+                selectedTab = 1
+            },
+            onSuggestRecipe = {
+                showQuickLogSheet = false
+                triggerRecipeSuggestion()
+            },
+            onDismiss = { showQuickLogSheet = false }
+        )
     }
 
     if (isGeneratingRecipe) {
         AlertDialog(
             onDismissRequest = {},
-            title = { Text("AI Chef at Work", fontWeight = FontWeight.Bold) },
+            containerColor = BitePalColors.CardWhite,
+            title = { Text("AI Chef at Work", fontWeight = FontWeight.ExtraBold) },
             text = {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     modifier = Modifier.padding(8.dp)
                 ) {
-                    CircularProgressIndicator()
-                    Text("Analyzing today's intake and crafting a personalized recipe...")
+                    CircularProgressIndicator(color = BitePalColors.PrimaryEmerald)
+                    Text("Analyzing intake and crafting a personalized recipe...")
                 }
             },
             confirmButton = {}
@@ -279,7 +384,11 @@ fun NutriTrackApp(
                         Toast.LENGTH_LONG
                     ).show()
                 }.onFailure { err ->
-                    Toast.makeText(context, "Invalid backup JSON file: ${err.localizedMessage}", Toast.LENGTH_LONG).show()
+                    Toast.makeText(
+                        context,
+                        "Invalid backup JSON file: ${err.localizedMessage}",
+                        Toast.LENGTH_LONG
+                    ).show()
                 }
             } catch (e: Exception) {
                 Toast.makeText(context, "Import failed: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
@@ -290,14 +399,24 @@ fun NutriTrackApp(
     pendingReviewMeal?.let { draft ->
         ReviewAndAdjustDialog(
             initialEstimate = draft,
+            initialSlot = pendingMealSlot,
+            targetDate = selectedDate,
             apiKey = appState.customApiKey,
             geminiService = geminiService,
             onDismiss = { pendingReviewMeal = null },
             onConfirmSave = { finalEntry ->
-                updateState { it.copy(meals = listOf(finalEntry) + it.meals) }
+                val dayKey = finalEntry.dateIso
+                val isFirstMealOfDay = appState.meals.none { it.dateIso == dayKey }
+                val earnedXp = if (isFirstMealOfDay) 40 else 25
+                updateState {
+                    it.copy(
+                        meals = listOf(finalEntry) + it.meals,
+                        totalXp = it.totalXp + earnedXp
+                    )
+                }
                 pendingReviewMeal = null
                 selectedTab = 0
-                Toast.makeText(context, "Meal saved to Today's Log!", Toast.LENGTH_SHORT).show()
+                celebrationXp = earnedXp
             }
         )
     }
@@ -306,12 +425,14 @@ fun NutriTrackApp(
         GoalAndApiSettingsDialog(
             currentState = appState,
             onDismiss = { showGoalSettingsDialog = false },
-            onSave = { newCalGoal, newWaterGoal, newApiKey ->
+            onSave = { newCalGoal, newWaterGoal, newApiKey, newSpecies, newPetName ->
                 updateState {
                     it.copy(
                         dailyCalorieGoal = newCalGoal,
                         dailyWaterGoalMl = newWaterGoal,
-                        customApiKey = newApiKey
+                        customApiKey = newApiKey,
+                        mascotSpecies = newSpecies,
+                        mascotName = newPetName
                     )
                 }
                 showGoalSettingsDialog = false
@@ -327,268 +448,436 @@ fun NutriTrackApp(
 }
 
 @Composable
+private fun BitePalBottomBar(
+    selectedTab: Int,
+    onSelectToday: () -> Unit,
+    onSelectInsights: () -> Unit,
+    onCenterPlusClick: () -> Unit
+) {
+    Surface(
+        color = BitePalColors.CardWhite,
+        shadowElevation = 10.dp,
+        border = BorderStroke(1.dp, BitePalColors.BorderSoft),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 24.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceAround
+        ) {
+            BottomNavTabItem(
+                label = "Today",
+                icon = Icons.Default.Home,
+                selected = selectedTab == 0,
+                onClick = onSelectToday
+            )
+
+            // Prominent center '+' quick-log button
+            Box(
+                modifier = Modifier
+                    .size(58.dp)
+                    .shadow(8.dp, CircleShape, ambientColor = BitePalColors.AccentCoral)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.linearGradient(
+                            listOf(BitePalColors.AccentCoral, Color(0xFFFF8C42))
+                        )
+                    )
+                    .clickable(onClick = onCenterPlusClick),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Default.Add,
+                    contentDescription = "Quick Log Meal",
+                    tint = Color.White,
+                    modifier = Modifier.size(30.dp)
+                )
+            }
+
+            BottomNavTabItem(
+                label = "Insights",
+                icon = Icons.Default.Insights,
+                selected = selectedTab == 2,
+                onClick = onSelectInsights
+            )
+        }
+    }
+}
+
+@Composable
+private fun BottomNavTabItem(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val activeColor = BitePalColors.PrimaryEmerald
+    val inactiveColor = BitePalColors.TextSecondary
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+        modifier = Modifier
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 4.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(if (selected) BitePalColors.SurfaceMint else Color.Transparent)
+                .padding(horizontal = 14.dp, vertical = 4.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = if (selected) activeColor else inactiveColor,
+                modifier = Modifier.size(22.dp)
+            )
+        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
+            color = if (selected) activeColor else inactiveColor
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun QuickLogBottomSheet(
+    species: MascotSpecies,
+    mascotName: String,
+    selectedSlot: MealSlot,
+    onSelectSlot: (MealSlot) -> Unit,
+    onChooseMode: (LogInputMode) -> Unit,
+    onSuggestRecipe: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = BitePalColors.BackgroundCream,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                MascotMiniBadge(species = species)
+                Column {
+                    Text(
+                        text = "Feed $mascotName!",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = BitePalColors.TextPrimary
+                    )
+                    Text(
+                        text = "Pick a meal slot and how you'd like to log it:",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = BitePalColors.TextSecondary
+                    )
+                }
+            }
+
+            // Meal Slot Chips
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                MealSlot.entries.forEach { slot ->
+                    FilterChip(
+                        selected = slot == selectedSlot,
+                        onClick = { onSelectSlot(slot) },
+                        label = {
+                            Text(
+                                "${slot.emoji} ${slot.label}",
+                                fontWeight = FontWeight.Bold
+                            )
+                        },
+                        shape = RoundedCornerShape(50),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = BitePalColors.TextPrimary,
+                            selectedLabelColor = Color.White,
+                            containerColor = BitePalColors.CardWhite
+                        )
+                    )
+                }
+            }
+
+            // 2x2 Quick Action Cards
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                QuickLogTile(
+                    emoji = "📸",
+                    title = "Snap Photo",
+                    subtitle = "AI Vision scan",
+                    bgColor = BitePalColors.SurfaceMint,
+                    accentColor = BitePalColors.PrimaryEmerald,
+                    modifier = Modifier.weight(1f),
+                    onClick = { onChooseMode(LogInputMode.PHOTO) }
+                )
+                QuickLogTile(
+                    emoji = "✍️",
+                    title = "Describe Meal",
+                    subtitle = "Type dish & qty",
+                    bgColor = BitePalColors.SurfacePeach,
+                    accentColor = BitePalColors.AccentCoral,
+                    modifier = Modifier.weight(1f),
+                    onClick = { onChooseMode(LogInputMode.TEXT) }
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                QuickLogTile(
+                    emoji = "🏷️",
+                    title = "Scan Barcode",
+                    subtitle = "OpenFoodFacts",
+                    bgColor = BitePalColors.SurfaceSky,
+                    accentColor = BitePalColors.WaterCyan,
+                    modifier = Modifier.weight(1f),
+                    onClick = { onChooseMode(LogInputMode.BARCODE) }
+                )
+                QuickLogTile(
+                    emoji = "⚡",
+                    title = "From History",
+                    subtitle = "One-tap re-log",
+                    bgColor = BitePalColors.SurfaceLavender,
+                    accentColor = BitePalColors.MacroFat,
+                    modifier = Modifier.weight(1f),
+                    onClick = { onChooseMode(LogInputMode.HISTORY) }
+                )
+            }
+
+            // Full-width AI Chef Recipe CTA
+            Surface(
+                onClick = onSuggestRecipe,
+                shape = RoundedCornerShape(20.dp),
+                color = BitePalColors.SurfaceBerry,
+                border = BorderStroke(1.dp, BitePalColors.HeartPink.copy(alpha = 0.25f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text("✨", fontSize = 22.sp)
+                        Column {
+                            Text(
+                                text = "AI Chef Recipe Idea",
+                                fontWeight = FontWeight.ExtraBold,
+                                color = BitePalColors.TextPrimary
+                            )
+                            Text(
+                                text = "Tailored to your remaining calories & macros",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = BitePalColors.TextSecondary
+                            )
+                        }
+                    }
+                    Icon(
+                        Icons.Default.ChevronRight,
+                        contentDescription = null,
+                        tint = BitePalColors.HeartPink
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickLogTile(
+    emoji: String,
+    title: String,
+    subtitle: String,
+    bgColor: Color,
+    accentColor: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(22.dp),
+        color = bgColor,
+        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.22f)),
+        modifier = modifier
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(emoji, fontSize = 26.sp)
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.ExtraBold,
+                color = BitePalColors.TextPrimary
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = accentColor,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+    }
+}
+
+@Composable
 fun TodayDashboardScreen(
     appState: AppStateData,
+    selectedDate: LocalDate,
+    mascotStatus: MascotStatus,
+    onSelectDate: (LocalDate) -> Unit,
     onAddWater: (Int) -> Unit,
+    onSetWaterMl: (Int) -> Unit,
     onDeleteMeal: (String) -> Unit,
     onOpenGoalDialog: () -> Unit,
+    onOpenQuickLogForSlot: (MealSlot) -> Unit,
     onSuggestRecipeClick: () -> Unit
 ) {
-    val today = LocalDate.now()
-    val summary = remember(appState) {
-        NutritionAnalyzer.summarizeDay(today, appState.meals, appState.waterLogs)
+    val summary = remember(appState, selectedDate) {
+        NutritionAnalyzer.summarizeDay(selectedDate, appState.meals, appState.waterLogs)
     }
-    val todayMeals = remember(appState) {
-        appState.meals.filter { it.dateIso == today.toString() }
+    val dayMeals = remember(appState, selectedDate) {
+        appState.meals.filter { it.dateIso == selectedDate.toString() }
+    }
+    val mealsBySlot = remember(dayMeals) {
+        dayMeals.groupBy { it.resolvedSlot() }
     }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
-            ) {
-                Column(modifier = Modifier.padding(20.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text(
-                                "Daily Calorie Budget",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                "${summary.calories} / ${appState.dailyCalorieGoal} kcal",
-                                style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                        TextButton(onClick = onOpenGoalDialog) {
-                            Text("Edit Goal")
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-                    val progress = (summary.calories.toFloat() / appState.dailyCalorieGoal.coerceAtLeast(1))
-                        .coerceIn(0f, 1f)
-                    LinearProgressIndicator(
-                        progress = { progress },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(12.dp)
-                            .clip(RoundedCornerShape(6.dp)),
-                        color = if (summary.calories > appState.dailyCalorieGoal) Color(0xFFD32F2F)
-                        else MaterialTheme.colorScheme.primary
-                    )
-
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        MacroPill("Protein", "${summary.proteinG.toInt()}g", Color(0xFF1E88E5))
-                        MacroPill("Carbs", "${summary.carbsG.toInt()}g", Color(0xFFFB8C00))
-                        MacroPill("Fat", "${summary.fatG.toInt()}g", Color(0xFFE53935))
-                        MacroPill("Fiber", "${summary.fiberG.toInt()}g", Color(0xFF43A047))
-                    }
-                }
-            }
-        }
-
-        item {
-            Card(shape = RoundedCornerShape(20.dp)) {
-                Column(modifier = Modifier.padding(18.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                Icons.Default.WaterDrop,
-                                contentDescription = null,
-                                tint = Color(0xFF0288D1)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                "Hydration Tracker",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                        Text(
-                            "${summary.waterMl} / ${appState.dailyWaterGoalMl} ml",
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFF0288D1)
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-                    LinearProgressIndicator(
-                        progress = {
-                            (summary.waterMl.toFloat() / appState.dailyWaterGoalMl.coerceAtLeast(1)).coerceIn(0f, 1f)
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(10.dp)
-                            .clip(RoundedCornerShape(5.dp)),
-                        color = Color(0xFF0288D1)
-                    )
-
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        OutlinedButton(
-                            onClick = { onAddWater(250) },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text("+250ml Glass")
-                        }
-                        OutlinedButton(
-                            onClick = { onAddWater(500) },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text("+500ml Bottle")
-                        }
-                        IconButton(onClick = { onAddWater(-250) }) {
-                            Icon(Icons.Default.RemoveCircleOutline, contentDescription = "Subtract 250ml")
-                        }
-                    }
-                }
-            }
-        }
-
-        item {
-            Text(
-                "Today's Meals (${todayMeals.size})",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
+            InteractiveWeekCalendarStrip(
+                selectedDate = selectedDate,
+                appState = appState,
+                onSelectDate = onSelectDate
             )
         }
 
-        if (todayMeals.isEmpty()) {
-            item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-                ) {
-                    Text(
-                        "No meals logged today yet. Tap 'Log Meal' below to enter a meal by text, snap a photo, or scan a barcode!",
-                        modifier = Modifier.padding(16.dp)
-                    )
-                }
+        item {
+            MascotCompanionCard(
+                species = appState.mascotSpecies,
+                status = mascotStatus,
+                onCtaClick = { slot -> onOpenQuickLogForSlot(slot) },
+                onSwitchPetClick = onOpenGoalDialog
+            )
+        }
+
+        item {
+            CaloriesLeftAndMacrosCard(
+                summary = summary,
+                calorieGoal = appState.dailyCalorieGoal,
+                onEditGoalClick = onOpenGoalDialog
+            )
+        }
+
+        item {
+            VisualHydrationCard(
+                waterMl = summary.waterMl,
+                waterGoalMl = appState.dailyWaterGoalMl,
+                onSetWaterMl = onSetWaterMl,
+                onAddWater = onAddWater
+            )
+        }
+
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (selectedDate == LocalDate.now()) "Today's Meals" else "Meals • ${selectedDate.dayOfMonth} ${selectedDate.month.getDisplayName(TextStyle.SHORT, Locale.getDefault())}",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = BitePalColors.TextPrimary
+                )
+                Text(
+                    text = "${dayMeals.size} logged",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = BitePalColors.TextSecondary
+                )
             }
-        } else {
-            items(todayMeals, key = { it.id }) { meal ->
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(meal.name, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                                Text(
-                                    "Quantity: ${meal.quantityDescription}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Text(
-                                "${meal.calories} kcal",
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontSize = 18.sp
-                            )
-                            IconButton(onClick = { onDeleteMeal(meal.id) }) {
-                                Icon(Icons.Default.DeleteOutline, contentDescription = "Remove meal")
-                            }
-                        }
+        }
 
-                        if (meal.ingredients.isNotEmpty()) {
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                "Ingredients: ${meal.ingredients.joinToString(", ")}",
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            "P: ${meal.proteinGrams.toInt()}g  •  C: ${meal.carbsGrams.toInt()}g  •  F: ${meal.fatGrams.toInt()}g  •  Fiber: ${meal.fiberGrams.toInt()}g",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.secondary
-                        )
-
-                        if (meal.aiNotes.isNotBlank()) {
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                "💡 ${meal.aiNotes}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-            }
+        items(MealSlot.entries, key = { it.name }) { slot ->
+            MealSlotSectionCard(
+                slot = slot,
+                meals = mealsBySlot[slot].orEmpty(),
+                calorieGoal = appState.dailyCalorieGoal,
+                onAddForSlot = onOpenQuickLogForSlot,
+                onDeleteMeal = onDeleteMeal
+            )
         }
 
         item {
             Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
-                ),
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = BitePalColors.SurfacePeach),
+                border = BorderStroke(1.dp, BitePalColors.AccentCoral.copy(alpha = 0.25f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
                     modifier = Modifier.padding(18.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            Icons.Default.Restaurant,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            "Need Inspiration for your Next Meal?",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
+                    Text(
+                        text = "✨ Need Meal Inspiration?",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = BitePalColors.TextPrimary
+                    )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        "Get a personalized AI recipe tailored to fill your remaining calories and macro targets today.",
+                        text = "Ask AI Chef for a recipe tailored to fill your remaining calories and macro targets.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 8.dp)
+                        color = BitePalColors.TextSecondary,
+                        textAlign = TextAlign.Center
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     Button(
                         onClick = onSuggestRecipeClick,
+                        shape = RoundedCornerShape(50),
+                        colors = ButtonDefaults.buttonColors(containerColor = BitePalColors.AccentCoral),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Icon(Icons.Default.AutoAwesome, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Suggest Meal Recipe")
+                        Text("Suggest Meal Recipe", fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -599,17 +888,18 @@ fun TodayDashboardScreen(
 @Composable
 fun MacroPill(label: String, value: String, color: Color) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(label, style = MaterialTheme.typography.labelSmall)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = BitePalColors.TextSecondary)
         Surface(
-            color = color.copy(alpha = 0.15f),
+            color = color.copy(alpha = 0.14f),
             shape = RoundedCornerShape(12.dp),
             modifier = Modifier.padding(top = 4.dp)
         ) {
             Text(
                 text = value,
                 color = color,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                fontWeight = FontWeight.ExtraBold,
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
             )
         }
     }
@@ -618,6 +908,10 @@ fun MacroPill(label: String, value: String, color: Color) {
 @Composable
 fun LogMealScreen(
     apiKey: String,
+    activeMode: LogInputMode,
+    onModeChange: (LogInputMode) -> Unit,
+    selectedDate: LocalDate,
+    targetSlot: MealSlot,
     previousMeals: List<MealEntry>,
     customBarcodes: List<CustomBarcodeItem>,
     geminiService: GeminiNutritionService,
@@ -663,14 +957,12 @@ fun LogMealScreen(
         }
         val grams = consumedGramsInput.toFloatOrNull()?.coerceIn(1f, 5000f) ?: 100f
 
-        // 1. Search local custom barcode database first
         val localMatch = customBarcodes.find { it.barcode.equals(cleanBarcode, ignoreCase = true) }
         if (localMatch != null) {
             onAiEstimateReady(localMatch.toAiMealEstimate(grams))
             return
         }
 
-        // 2. Search OpenFoodFacts
         isAnalyzing = true
         scope.launch {
             val result = openFoodFactsService.lookupBarcode(cleanBarcode, grams)
@@ -678,7 +970,6 @@ fun LogMealScreen(
             result.onSuccess { estimate ->
                 onAiEstimateReady(estimate)
             }.onFailure {
-                // Not found in OpenFoodFacts -> Prompt user to create a custom entry!
                 pendingCustomBarcodeModal = cleanBarcode
             }
         }
@@ -702,418 +993,540 @@ fun LogMealScreen(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Section 0: Quick Log from History & Search
-        Card(
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
-            )
+        // Date & slot context pill
+        Surface(
+            shape = RoundedCornerShape(50),
+            color = BitePalColors.SurfaceMint,
+            border = BorderStroke(1.dp, BitePalColors.PrimaryEmerald.copy(alpha = 0.2f))
         ) {
-            Column(modifier = Modifier.padding(18.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        Icons.Default.History,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        "Quick Log from History",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    "Quickly re-log recent meals or search past entries to adjust quantity and log:",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            Text(
+                text = "Saving to ${targetSlot.emoji} ${targetSlot.label} • ${if (selectedDate == LocalDate.now()) "Today" else selectedDate.toString()}",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = BitePalColors.PrimaryEmeraldDark,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+            )
+        }
 
-                Spacer(modifier = Modifier.height(12.dp))
-                var searchQuery by remember { mutableStateOf("") }
-
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                    trailingIcon = {
-                        if (searchQuery.isNotEmpty()) {
-                            IconButton(onClick = { searchQuery = "" }) {
-                                Icon(Icons.Default.Close, contentDescription = "Clear")
-                            }
-                        }
-                    },
-                    label = { Text("Search previous meals...") },
-                    placeholder = { Text("e.g. Oats, Chicken Salad, Pasta...") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                val filteredMeals = remember(previousMeals, searchQuery) {
-                    val sorted = previousMeals.sortedByDescending { it.timestamp }
-                    val distinct = mutableListOf<MealEntry>()
-                    val seen = mutableSetOf<String>()
-                    for (m in sorted) {
-                        val key = m.name.trim().lowercase()
-                        if (seen.add(key)) {
-                            distinct.add(m)
-                        }
-                    }
-                    if (searchQuery.isBlank()) {
-                        distinct.take(10) // Top 10 most recent distinct meals
-                    } else {
-                        distinct.filter {
-                            it.name.contains(searchQuery, ignoreCase = true) ||
-                            it.ingredients.any { ing -> ing.contains(searchQuery, ignoreCase = true) }
-                        }
-                    }
-                }
-
-                if (previousMeals.isEmpty()) {
-                    Text(
-                        "No previous meals logged yet. Log a meal below to build your history!",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        // Sleek Segmented Mode Switcher
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .background(BitePalColors.CardWhite)
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            LogInputMode.entries.forEach { mode ->
+                val isSelected = mode == activeMode
+                Surface(
+                    onClick = { onModeChange(mode) },
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (isSelected) BitePalColors.TextPrimary else Color.Transparent,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier.padding(vertical = 8.dp)
-                    )
-                } else if (filteredMeals.isEmpty()) {
-                    Text(
-                        "No previous meals found matching '$searchQuery'.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(vertical = 8.dp)
-                    )
-                } else {
-                    if (searchQuery.isBlank()) {
+                    ) {
+                        Text(mode.emoji, fontSize = 15.sp)
                         Text(
-                            "Recent Meals (tap to re-log):",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary
+                            text = mode.label,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isSelected) Color.White else BitePalColors.TextSecondary,
+                            maxLines = 1
                         )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        androidx.compose.foundation.lazy.LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            contentPadding = PaddingValues(vertical = 4.dp)
-                        ) {
-                            items(filteredMeals) { meal ->
-                                Card(
-                                    onClick = {
-                                        onAiEstimateReady(
-                                            AiMealEstimate(
-                                                mealName = meal.name,
-                                                estimatedQuantity = meal.quantityDescription,
-                                                ingredients = meal.ingredients.ifEmpty { listOf(meal.name) },
-                                                calories = meal.calories,
-                                                proteinGrams = meal.proteinGrams,
-                                                carbsGrams = meal.carbsGrams,
-                                                fatGrams = meal.fatGrams,
-                                                fiberGrams = meal.fiberGrams,
-                                                healthTip = "Re-logged from history (${meal.quantityDescription}). Adjust quantity if needed."
-                                            )
-                                        )
+                    }
+                }
+            }
+        }
+
+        when (activeMode) {
+            LogInputMode.PHOTO -> {
+                Card(
+                    shape = RoundedCornerShape(24.dp),
+                    colors = CardDefaults.cardColors(containerColor = BitePalColors.CardWhite),
+                    border = BorderStroke(1.dp, BitePalColors.BorderSoft)
+                ) {
+                    Column(modifier = Modifier.padding(18.dp)) {
+                        Text(
+                            "📸 Snap Meal Photo (AI Vision)",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            "Take a clear photo of your plate and Gemini AI will detect ingredients, portions, and macros.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = BitePalColors.TextSecondary
+                        )
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        if (capturedBitmap != null) {
+                            Image(
+                                bitmap = capturedBitmap!!.asImageBitmap(),
+                                contentDescription = "Captured Meal",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(220.dp)
+                                    .clip(RoundedCornerShape(18.dp))
+                            )
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(180.dp)
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .background(BitePalColors.SurfaceMint)
+                                    .clickable {
+                                        val granted = ContextCompat.checkSelfPermission(
+                                            context,
+                                            Manifest.permission.CAMERA
+                                        ) == PackageManager.PERMISSION_GRANTED
+                                        if (granted) cameraLauncher.launch()
+                                        else permissionLauncher.launch(Manifest.permission.CAMERA)
                                     },
-                                    shape = RoundedCornerShape(12.dp),
-                                    colors = CardDefaults.cardColors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceVariant
-                                    )
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Column(modifier = Modifier.padding(12.dp)) {
-                                        Text(
-                                            meal.name,
-                                            fontWeight = FontWeight.Bold,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            maxLines = 1
-                                        )
-                                        Spacer(modifier = Modifier.height(2.dp))
-                                        Text(
-                                            "${meal.calories} kcal • ${meal.quantityDescription}",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                        Spacer(modifier = Modifier.height(2.dp))
-                                        Text(
-                                            "P: ${meal.proteinGrams.toInt()}g | C: ${meal.carbsGrams.toInt()}g | F: ${meal.fatGrams.toInt()}g",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.primary
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    } else {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            filteredMeals.take(5).forEach { meal ->
-                                Card(
-                                    onClick = {
-                                        onAiEstimateReady(
-                                            AiMealEstimate(
-                                                mealName = meal.name,
-                                                estimatedQuantity = meal.quantityDescription,
-                                                ingredients = meal.ingredients.ifEmpty { listOf(meal.name) },
-                                                calories = meal.calories,
-                                                proteinGrams = meal.proteinGrams,
-                                                carbsGrams = meal.carbsGrams,
-                                                fatGrams = meal.fatGrams,
-                                                fiberGrams = meal.fiberGrams,
-                                                healthTip = "Re-logged from history (${meal.quantityDescription}). Adjust quantity if needed."
-                                            )
-                                        )
-                                    },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(10.dp),
-                                    colors = CardDefaults.cardColors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceVariant
-                                    )
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(12.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = BitePalColors.PrimaryEmerald,
+                                        modifier = Modifier.size(56.dp)
                                     ) {
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                meal.name,
-                                                fontWeight = FontWeight.Bold,
-                                                style = MaterialTheme.typography.bodyMedium
-                                            )
-                                            Text(
-                                                "${meal.calories} kcal • ${meal.quantityDescription}",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                Icons.Default.CameraAlt,
+                                                contentDescription = null,
+                                                tint = Color.White,
+                                                modifier = Modifier.size(28.dp)
                                             )
                                         }
-                                        Icon(
-                                            Icons.Default.Add,
-                                            contentDescription = "Log Meal",
-                                            tint = MaterialTheme.colorScheme.primary
-                                        )
+                                    }
+                                    Text(
+                                        "Tap to Take Meal Photo",
+                                        fontWeight = FontWeight.Bold,
+                                        color = BitePalColors.PrimaryEmeraldDark
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+                        OutlinedTextField(
+                            value = photoHint,
+                            onValueChange = { photoHint = it },
+                            label = { Text("Optional context (e.g., 'half portion, olive oil')") },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp)
+                        )
+
+                        Spacer(modifier = Modifier.height(14.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    val granted = ContextCompat.checkSelfPermission(
+                                        context,
+                                        Manifest.permission.CAMERA
+                                    ) == PackageManager.PERMISSION_GRANTED
+                                    if (granted) cameraLauncher.launch()
+                                    else permissionLauncher.launch(Manifest.permission.CAMERA)
+                                },
+                                shape = RoundedCornerShape(50),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(Icons.Default.CameraAlt, contentDescription = null)
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(if (capturedBitmap == null) "Take Photo" else "Retake")
+                            }
+
+                            Button(
+                                onClick = {
+                                    val bmp = capturedBitmap ?: return@Button
+                                    isAnalyzing = true
+                                    scope.launch {
+                                        val res = geminiService.analyzePhotoMeal(apiKey, bmp, photoHint)
+                                        isAnalyzing = false
+                                        res.onSuccess { onAiEstimateReady(it) }
+                                            .onFailure { onError(it.localizedMessage ?: "Vision analysis failed") }
+                                    }
+                                },
+                                enabled = capturedBitmap != null && !isAnalyzing,
+                                shape = RoundedCornerShape(50),
+                                colors = ButtonDefaults.buttonColors(containerColor = BitePalColors.PrimaryEmerald),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(if (isAnalyzing) "Scanning..." else "Analyze Photo")
+                            }
+                        }
+                    }
+                }
+            }
+
+            LogInputMode.TEXT -> {
+                Card(
+                    shape = RoundedCornerShape(24.dp),
+                    colors = CardDefaults.cardColors(containerColor = BitePalColors.CardWhite),
+                    border = BorderStroke(1.dp, BitePalColors.BorderSoft)
+                ) {
+                    Column(modifier = Modifier.padding(18.dp)) {
+                        Text(
+                            "✍️ Describe Meal & Quantity",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            "Write what you ate in plain English and let AI break down calories, macros, and ingredients.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = BitePalColors.TextSecondary
+                        )
+                        Spacer(modifier = Modifier.height(14.dp))
+                        OutlinedTextField(
+                            value = mealText,
+                            onValueChange = { mealText = it },
+                            label = { Text("Meal name or description") },
+                            placeholder = { Text("e.g., Grilled salmon with quinoa and broccoli") },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp)
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        OutlinedTextField(
+                            value = quantityText,
+                            onValueChange = { quantityText = it },
+                            label = { Text("Quantity (in grams or portions)") },
+                            placeholder = { Text("e.g., 350 grams or 1.5 portions") },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp)
+                        )
+                        Spacer(modifier = Modifier.height(14.dp))
+                        Button(
+                            onClick = {
+                                if (mealText.isBlank()) {
+                                    onError("Please enter a meal description first.")
+                                    return@Button
+                                }
+                                isAnalyzing = true
+                                scope.launch {
+                                    val res = geminiService.analyzeTextMeal(apiKey, mealText, quantityText)
+                                    isAnalyzing = false
+                                    res.onSuccess { onAiEstimateReady(it) }
+                                        .onFailure { onError(it.localizedMessage ?: "AI analysis failed") }
+                                }
+                            },
+                            enabled = !isAnalyzing,
+                            shape = RoundedCornerShape(50),
+                            colors = ButtonDefaults.buttonColors(containerColor = BitePalColors.AccentCoral),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Default.AutoAwesome, contentDescription = null)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(if (isAnalyzing) "Analyzing..." else "Analyze Meal with AI")
+                        }
+                    }
+                }
+            }
+
+            LogInputMode.BARCODE -> {
+                Card(
+                    shape = RoundedCornerShape(24.dp),
+                    colors = CardDefaults.cardColors(containerColor = BitePalColors.CardWhite),
+                    border = BorderStroke(1.dp, BitePalColors.BorderSoft)
+                ) {
+                    Column(modifier = Modifier.padding(18.dp)) {
+                        Text(
+                            "🏷️ Scan Barcode",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            "Searches OpenFoodFacts and your local custom barcode DB, scaling 100g values to your portion.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = BitePalColors.TextSecondary
+                        )
+
+                        Spacer(modifier = Modifier.height(14.dp))
+                        OutlinedTextField(
+                            value = consumedGramsInput,
+                            onValueChange = { consumedGramsInput = it },
+                            label = { Text("Consumed Portion Weight (grams)") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp)
+                        )
+
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Button(
+                            onClick = {
+                                barcodeScanner.startScan()
+                                    .addOnSuccessListener { barcode ->
+                                        val rawValue = barcode.rawValue
+                                        if (!rawValue.isNullOrBlank()) {
+                                            lastScannedBarcode = rawValue
+                                            manualBarcodeInput = rawValue
+                                            fetchBarcodeNutrition(rawValue)
+                                        } else {
+                                            onError("Could not read barcode digits.")
+                                        }
+                                    }
+                                    .addOnFailureListener { e ->
+                                        onError("Barcode scan canceled or failed: ${e.localizedMessage}")
+                                    }
+                            },
+                            enabled = !isAnalyzing,
+                            shape = RoundedCornerShape(50),
+                            colors = ButtonDefaults.buttonColors(containerColor = BitePalColors.WaterCyan),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Default.QrCodeScanner, contentDescription = null)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(if (isAnalyzing) "Looking up Product..." else "Scan Product Barcode")
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            OutlinedTextField(
+                                value = manualBarcodeInput,
+                                onValueChange = { manualBarcodeInput = it },
+                                label = { Text("Or enter EAN/UPC barcode") },
+                                placeholder = { Text("e.g., 8076800195057") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(16.dp)
+                            )
+                            OutlinedButton(
+                                onClick = { fetchBarcodeNutrition(manualBarcodeInput) },
+                                enabled = manualBarcodeInput.isNotBlank() && !isAnalyzing,
+                                shape = RoundedCornerShape(50)
+                            ) {
+                                Text("Lookup")
+                            }
+                        }
+
+                        lastScannedBarcode?.let { code ->
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                "Last scanned code: $code",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = BitePalColors.WaterCyan,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+            }
+
+            LogInputMode.HISTORY -> {
+                Card(
+                    shape = RoundedCornerShape(24.dp),
+                    colors = CardDefaults.cardColors(containerColor = BitePalColors.CardWhite),
+                    border = BorderStroke(1.dp, BitePalColors.BorderSoft)
+                ) {
+                    Column(modifier = Modifier.padding(18.dp)) {
+                        Text(
+                            "⚡ Quick Log from History",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            "Re-log recent favorites or search past meals to tweak portions and save.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = BitePalColors.TextSecondary
+                        )
+
+                        Spacer(modifier = Modifier.height(12.dp))
+                        var searchQuery by remember { mutableStateOf("") }
+
+                        OutlinedTextField(
+                            value = searchQuery,
+                            onValueChange = { searchQuery = it },
+                            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                            trailingIcon = {
+                                if (searchQuery.isNotEmpty()) {
+                                    IconButton(onClick = { searchQuery = "" }) {
+                                        Icon(Icons.Default.Close, contentDescription = "Clear")
+                                    }
+                                }
+                            },
+                            label = { Text("Search previous meals...") },
+                            placeholder = { Text("e.g. Oats, Chicken Salad, Pasta...") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            shape = RoundedCornerShape(16.dp)
+                        )
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        val filteredMeals = remember(previousMeals, searchQuery) {
+                            val sorted = previousMeals.sortedByDescending { it.timestamp }
+                            val distinct = mutableListOf<MealEntry>()
+                            val seen = mutableSetOf<String>()
+                            for (m in sorted) {
+                                val key = m.name.trim().lowercase()
+                                if (seen.add(key)) distinct.add(m)
+                            }
+                            if (searchQuery.isBlank()) {
+                                distinct.take(15)
+                            } else {
+                                distinct.filter {
+                                    it.name.contains(searchQuery, ignoreCase = true) ||
+                                        it.ingredients.any { ing -> ing.contains(searchQuery, ignoreCase = true) }
+                                }
+                            }
+                        }
+
+                        if (previousMeals.isEmpty()) {
+                            Text(
+                                "No previous meals logged yet. Snap or describe a meal to build your history!",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = BitePalColors.TextSecondary,
+                                modifier = Modifier.padding(vertical = 8.dp)
+                            )
+                        } else if (filteredMeals.isEmpty()) {
+                            Text(
+                                "No previous meals found matching '$searchQuery'.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.padding(vertical = 8.dp)
+                            )
+                        } else {
+                            if (searchQuery.isBlank()) {
+                                Text(
+                                    "Recent Favorites:",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = BitePalColors.MacroFat
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                LazyRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    contentPadding = PaddingValues(vertical = 4.dp)
+                                ) {
+                                    items(filteredMeals.take(8)) { meal ->
+                                        Surface(
+                                            onClick = {
+                                                onAiEstimateReady(
+                                                    AiMealEstimate(
+                                                        mealName = meal.name,
+                                                        estimatedQuantity = meal.quantityDescription,
+                                                        ingredients = meal.ingredients.ifEmpty { listOf(meal.name) },
+                                                        calories = meal.calories,
+                                                        proteinGrams = meal.proteinGrams,
+                                                        carbsGrams = meal.carbsGrams,
+                                                        fatGrams = meal.fatGrams,
+                                                        fiberGrams = meal.fiberGrams,
+                                                        healthTip = "Re-logged from history (${meal.quantityDescription})."
+                                                    )
+                                                )
+                                            },
+                                            shape = RoundedCornerShape(16.dp),
+                                            color = BitePalColors.SurfaceLavender
+                                        ) {
+                                            Column(
+                                                modifier = Modifier
+                                                    .widthIn(max = 170.dp)
+                                                    .padding(12.dp),
+                                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Text(
+                                                    meal.name,
+                                                    fontWeight = FontWeight.Bold,
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    "${meal.calories} kcal • ★${meal.resolvedHealthScore()}",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = BitePalColors.MacroFat,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(10.dp))
+                            }
+
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                filteredMeals.forEach { meal ->
+                                    Surface(
+                                        onClick = {
+                                            onAiEstimateReady(
+                                                AiMealEstimate(
+                                                    mealName = meal.name,
+                                                    estimatedQuantity = meal.quantityDescription,
+                                                    ingredients = meal.ingredients.ifEmpty { listOf(meal.name) },
+                                                    calories = meal.calories,
+                                                    proteinGrams = meal.proteinGrams,
+                                                    carbsGrams = meal.carbsGrams,
+                                                    fatGrams = meal.fatGrams,
+                                                    fiberGrams = meal.fiberGrams,
+                                                    healthTip = "Re-logged from history (${meal.quantityDescription})."
+                                                )
+                                            )
+                                        },
+                                        shape = RoundedCornerShape(16.dp),
+                                        color = BitePalColors.BackgroundCream,
+                                        border = BorderStroke(1.dp, BitePalColors.BorderSoft),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(12.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    meal.name,
+                                                    fontWeight = FontWeight.Bold,
+                                                    style = MaterialTheme.typography.bodyMedium
+                                                )
+                                                Text(
+                                                    "${meal.calories} kcal • ${meal.quantityDescription}",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = BitePalColors.TextSecondary
+                                                )
+                                            }
+                                            Surface(
+                                                shape = CircleShape,
+                                                color = BitePalColors.SurfaceMint,
+                                                modifier = Modifier.size(34.dp)
+                                            ) {
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    Icon(
+                                                        Icons.Default.Add,
+                                                        contentDescription = "Log Meal",
+                                                        tint = BitePalColors.PrimaryEmerald,
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
                         }
                     }
-                }
-            }
-        }
-
-        // Method 1: Manual Text + Quantity Input with LLM
-        Card(shape = RoundedCornerShape(20.dp)) {
-            Column(modifier = Modifier.padding(18.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.EditNote, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        "Method 1: Describe Meal & Quantity",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Spacer(modifier = Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = mealText,
-                    onValueChange = { mealText = it },
-                    label = { Text("Meal name or description") },
-                    placeholder = { Text("e.g., Grilled salmon with quinoa and broccoli") },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-                OutlinedTextField(
-                    value = quantityText,
-                    onValueChange = { quantityText = it },
-                    label = { Text("Quantity (in grams or portions)") },
-                    placeholder = { Text("e.g., 350 grams or 1.5 portions") },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(modifier = Modifier.height(14.dp))
-                Button(
-                    onClick = {
-                        if (mealText.isBlank()) {
-                            onError("Please enter a meal description first.")
-                            return@Button
-                        }
-                        isAnalyzing = true
-                        scope.launch {
-                            val res = geminiService.analyzeTextMeal(apiKey, mealText, quantityText)
-                            isAnalyzing = false
-                            res.onSuccess { onAiEstimateReady(it) }
-                                .onFailure { onError(it.localizedMessage ?: "AI analysis failed") }
-                        }
-                    },
-                    enabled = !isAnalyzing,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(Icons.Default.AutoAwesome, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(if (isAnalyzing) "Analyzing..." else "Analyze Meal with LLM")
-                }
-            }
-        }
-
-        // Method 2: Photo Capture + AI Vision Recognition
-        Card(shape = RoundedCornerShape(20.dp)) {
-            Column(modifier = Modifier.padding(18.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.PhotoCamera, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        "Method 2: Snap Meal Photo (AI Vision)",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Spacer(modifier = Modifier.height(12.dp))
-
-                capturedBitmap?.let { bmp ->
-                    Image(
-                        bitmap = bmp.asImageBitmap(),
-                        contentDescription = "Captured Meal",
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(200.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                }
-
-                OutlinedTextField(
-                    value = photoHint,
-                    onValueChange = { photoHint = it },
-                    label = { Text("Optional context (e.g., 'half portion, olive oil')") },
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = {
-                            val granted = ContextCompat.checkSelfPermission(
-                                context,
-                                Manifest.permission.CAMERA
-                            ) == PackageManager.PERMISSION_GRANTED
-                            if (granted) cameraLauncher.launch()
-                            else permissionLauncher.launch(Manifest.permission.CAMERA)
-                        },
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(Icons.Default.CameraAlt, contentDescription = null)
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(if (capturedBitmap == null) "Take Photo" else "Retake")
-                    }
-
-                    Button(
-                        onClick = {
-                            val bmp = capturedBitmap ?: return@Button
-                            isAnalyzing = true
-                            scope.launch {
-                                val res = geminiService.analyzePhotoMeal(apiKey, bmp, photoHint)
-                                isAnalyzing = false
-                                res.onSuccess { onAiEstimateReady(it) }
-                                    .onFailure { onError(it.localizedMessage ?: "Vision analysis failed") }
-                            }
-                        },
-                        enabled = capturedBitmap != null && !isAnalyzing,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text(if (isAnalyzing) "Scanning..." else "Estimate Nutrients")
-                    }
-                }
-            }
-        }
-
-        // Method 3: ML Kit Barcode Scanner + OpenFoodFacts / Local DB Lookup
-        Card(shape = RoundedCornerShape(20.dp)) {
-            Column(modifier = Modifier.padding(18.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.QrCodeScanner, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        "Method 3: Scan Barcode (OpenFoodFacts & Local DB)",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    "Scan any food barcode. Searches OpenFoodFacts and your local custom database, scaling 100g values to your portion.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = consumedGramsInput,
-                    onValueChange = { consumedGramsInput = it },
-                    label = { Text("Consumed Portion Weight (grams)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-                Button(
-                    onClick = {
-                        barcodeScanner.startScan()
-                            .addOnSuccessListener { barcode ->
-                                val rawValue = barcode.rawValue
-                                if (!rawValue.isNullOrBlank()) {
-                                    lastScannedBarcode = rawValue
-                                    manualBarcodeInput = rawValue
-                                    fetchBarcodeNutrition(rawValue)
-                                } else {
-                                    onError("Could not read barcode digits.")
-                                }
-                            }
-                            .addOnFailureListener { e ->
-                                onError("Barcode scan canceled or failed: ${e.localizedMessage}")
-                            }
-                    },
-                    enabled = !isAnalyzing,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(Icons.Default.QrCodeScanner, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(if (isAnalyzing) "Looking up Product..." else "Scan Product Barcode")
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    OutlinedTextField(
-                        value = manualBarcodeInput,
-                        onValueChange = { manualBarcodeInput = it },
-                        label = { Text("Or enter EAN/UPC barcode") },
-                        placeholder = { Text("e.g., 8076800195057") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f)
-                    )
-                    OutlinedButton(
-                        onClick = { fetchBarcodeNutrition(manualBarcodeInput) },
-                        enabled = manualBarcodeInput.isNotBlank() && !isAnalyzing
-                    ) {
-                        Text("Lookup")
-                    }
-                }
-
-                lastScannedBarcode?.let { code ->
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        "Last scanned code: $code",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary
-                    )
                 }
             }
         }
@@ -1137,6 +1550,8 @@ fun LogMealScreen(
 @Composable
 fun ReviewAndAdjustDialog(
     initialEstimate: AiMealEstimate,
+    initialSlot: MealSlot,
+    targetDate: LocalDate,
     apiKey: String,
     geminiService: GeminiNutritionService,
     onDismiss: () -> Unit,
@@ -1147,6 +1562,7 @@ fun ReviewAndAdjustDialog(
     var name by remember { mutableStateOf(initialEstimate.mealName) }
     var quantityText by remember { mutableStateOf(initialEstimate.estimatedQuantity) }
     var ingredientsText by remember { mutableStateOf(initialEstimate.ingredients.joinToString(", ")) }
+    var selectedSlot by remember { mutableStateOf(initialSlot) }
 
     val baseCalories = remember(initialEstimate) { initialEstimate.calories }
     val baseProtein = remember(initialEstimate) { initialEstimate.proteinGrams }
@@ -1167,9 +1583,16 @@ fun ReviewAndAdjustDialog(
     var componentAdjustPrompt by remember { mutableStateOf("") }
     var isAnalyzingComponent by remember { mutableStateOf(false) }
 
+    val liveScore = NutritionAnalyzer.computeMealHealthScore(
+        calories = caloriesStr.toIntOrNull() ?: 0,
+        proteinG = proteinStr.toFloatOrNull() ?: 0f,
+        carbsG = carbsStr.toFloatOrNull() ?: 0f,
+        fatG = fatStr.toFloatOrNull() ?: 0f,
+        fiberG = fiberStr.toFloatOrNull() ?: 0f
+    )
+
     fun applyScale(scale: Float) {
         portionMultiplier = scale.coerceIn(0.1f, 10.0f)
-
         if (componentsList.isNotEmpty()) {
             val scaledComponents = initialEstimate.components.map { comp ->
                 comp.copy(
@@ -1182,39 +1605,32 @@ fun ReviewAndAdjustDialog(
             }
             componentsList = scaledComponents
         }
-
-        val scaledCal = kotlin.math.round(baseCalories * scale).toInt()
-        val scaledProt = kotlin.math.round(baseProtein * scale * 10f) / 10f
-        val scaledCarbs = kotlin.math.round(baseCarbs * scale * 10f) / 10f
-        val scaledFat = kotlin.math.round(baseFat * scale * 10f) / 10f
-        val scaledFiber = kotlin.math.round(baseFiber * scale * 10f) / 10f
-
-        caloriesStr = scaledCal.toString()
-        proteinStr = scaledProt.toString()
-        carbsStr = scaledCarbs.toString()
-        fatStr = scaledFat.toString()
-        fiberStr = scaledFiber.toString()
+        caloriesStr = kotlin.math.round(baseCalories * scale).toInt().toString()
+        proteinStr = (kotlin.math.round(baseProtein * scale * 10f) / 10f).toString()
+        carbsStr = (kotlin.math.round(baseCarbs * scale * 10f) / 10f).toString()
+        fatStr = (kotlin.math.round(baseFat * scale * 10f) / 10f).toString()
+        fiberStr = (kotlin.math.round(baseFiber * scale * 10f) / 10f).toString()
     }
 
     fun recalculateFromComponents() {
         if (componentsList.isNotEmpty()) {
-            val totalCal = componentsList.sumOf { it.calories }
-            val totalProt = kotlin.math.round(componentsList.sumOf { it.proteinGrams.toDouble() } * 10) / 10f
-            val totalCarbs = kotlin.math.round(componentsList.sumOf { it.carbsGrams.toDouble() } * 10) / 10f
-            val totalFat = kotlin.math.round(componentsList.sumOf { it.fatGrams.toDouble() } * 10) / 10f
-            val totalFiber = kotlin.math.round(componentsList.sumOf { it.fiberGrams.toDouble() } * 10) / 10f
-
-            caloriesStr = totalCal.toString()
-            proteinStr = totalProt.toFloat().toString()
-            carbsStr = totalCarbs.toFloat().toString()
-            fatStr = totalFat.toFloat().toString()
-            fiberStr = totalFiber.toFloat().toString()
+            caloriesStr = componentsList.sumOf { it.calories }.toString()
+            proteinStr = (kotlin.math.round(componentsList.sumOf { it.proteinGrams.toDouble() } * 10) / 10f).toString()
+            carbsStr = (kotlin.math.round(componentsList.sumOf { it.carbsGrams.toDouble() } * 10) / 10f).toString()
+            fatStr = (kotlin.math.round(componentsList.sumOf { it.fatGrams.toDouble() } * 10) / 10f).toString()
+            fiberStr = (kotlin.math.round(componentsList.sumOf { it.fiberGrams.toDouble() } * 10) / 10f).toString()
         }
     }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Review & Adjust AI Estimate", fontWeight = FontWeight.Bold) },
+        containerColor = BitePalColors.CardWhite,
+        title = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Review & Save Meal", fontWeight = FontWeight.ExtraBold)
+                HealthScoreBadge(score = liveScore)
+            }
+        },
         text = {
             Column(
                 modifier = Modifier
@@ -1222,33 +1638,56 @@ fun ReviewAndAdjustDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                // Meal slot chip selector
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    MealSlot.entries.forEach { slot ->
+                        FilterChip(
+                            selected = slot == selectedSlot,
+                            onClick = { selectedSlot = slot },
+                            label = { Text("${slot.emoji} ${slot.label}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold) },
+                            shape = RoundedCornerShape(50),
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = BitePalColors.TextPrimary,
+                                selectedLabelColor = Color.White
+                            )
+                        )
+                    }
+                }
+
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text("Meal Name") },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp)
                 )
 
-                Card(
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f))
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = BitePalColors.SurfaceMint
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         Text(
                             "Adjust Portion Scale:",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
+                            color = BitePalColors.PrimaryEmeraldDark
                         )
                         Spacer(modifier = Modifier.height(6.dp))
 
                         Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             listOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f).forEach { scale ->
                                 FilterChip(
-                                    selected = kotlin.math.abs(portionMultiplier - scale) < 0.05f,
+                                    selected = abs(portionMultiplier - scale) < 0.05f,
                                     onClick = {
                                         applyScale(scale)
                                         quantityText = if (scale == 1.0f) initialEstimate.estimatedQuantity else "${scale}x (${initialEstimate.estimatedQuantity})"
@@ -1264,17 +1703,21 @@ fun ReviewAndAdjustDialog(
                             onValueChange = { quantityText = it },
                             label = { Text("Quantity Description") },
                             modifier = Modifier.fillMaxWidth(),
-                            singleLine = true
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp)
                         )
                     }
                 }
 
                 if (componentsList.isNotEmpty()) {
-                    Card(
-                        shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = BitePalColors.BackgroundCream
                     ) {
-                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1284,23 +1727,23 @@ fun ReviewAndAdjustDialog(
                                     "Detected Components (${componentsList.size}):",
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
+                                    color = BitePalColors.PrimaryEmeraldDark
                                 )
                                 Text(
-                                    "Tap to adjust with AI",
+                                    "Tap to edit",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = BitePalColors.TextSecondary
                                 )
                             }
 
                             componentsList.forEachIndexed { index, comp ->
-                                Card(
+                                Surface(
                                     onClick = {
                                         editingComponentIndex = index
                                         componentAdjustPrompt = comp.quantityDescription
                                     },
-                                    shape = RoundedCornerShape(8.dp),
-                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = BitePalColors.CardWhite
                                 ) {
                                     Row(
                                         modifier = Modifier
@@ -1311,15 +1754,14 @@ fun ReviewAndAdjustDialog(
                                     ) {
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(comp.name, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
-                                            Text("${comp.quantityDescription} • ${comp.calories} kcal", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                            Text("P: ${comp.proteinGrams}g | C: ${comp.carbsGrams}g | F: ${comp.fatGrams}g", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                            Text("${comp.quantityDescription} • ${comp.calories} kcal", style = MaterialTheme.typography.bodySmall, color = BitePalColors.TextSecondary)
+                                            Text("P: ${comp.proteinGrams}g | C: ${comp.carbsGrams}g | F: ${comp.fatGrams}g", style = MaterialTheme.typography.labelSmall, color = BitePalColors.PrimaryEmerald)
                                         }
-                                        IconButton(onClick = {
-                                            editingComponentIndex = index
-                                            componentAdjustPrompt = comp.quantityDescription
-                                        }) {
-                                            Icon(Icons.Default.AutoAwesome, contentDescription = "Adjust Component", tint = MaterialTheme.colorScheme.primary)
-                                        }
+                                        Icon(
+                                            Icons.Default.AutoAwesome,
+                                            contentDescription = "Adjust Component",
+                                            tint = BitePalColors.PrimaryEmerald
+                                        )
                                     }
                                 }
                             }
@@ -1331,23 +1773,26 @@ fun ReviewAndAdjustDialog(
                     value = ingredientsText,
                     onValueChange = { ingredientsText = it },
                     label = { Text("Detected Ingredients (comma-separated)") },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp)
                 )
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = caloriesStr,
                         onValueChange = { caloriesStr = it },
-                        label = { Text("Calories (kcal)") },
+                        label = { Text("Calories") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(14.dp)
                     )
                     OutlinedTextField(
                         value = proteinStr,
                         onValueChange = { proteinStr = it },
                         label = { Text("Protein (g)") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(14.dp)
                     )
                 }
 
@@ -1357,21 +1802,24 @@ fun ReviewAndAdjustDialog(
                         onValueChange = { carbsStr = it },
                         label = { Text("Carbs (g)") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(14.dp)
                     )
                     OutlinedTextField(
                         value = fatStr,
                         onValueChange = { fatStr = it },
                         label = { Text("Fat (g)") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(14.dp)
                     )
                     OutlinedTextField(
                         value = fiberStr,
                         onValueChange = { fiberStr = it },
                         label = { Text("Fiber (g)") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(14.dp)
                     )
                 }
             }
@@ -1379,21 +1827,32 @@ fun ReviewAndAdjustDialog(
         confirmButton = {
             Button(
                 onClick = {
+                    val cal = caloriesStr.toIntOrNull() ?: 0
+                    val prot = proteinStr.toFloatOrNull() ?: 0f
+                    val carbs = carbsStr.toFloatOrNull() ?: 0f
+                    val fat = fatStr.toFloatOrNull() ?: 0f
+                    val fiber = fiberStr.toFloatOrNull() ?: 0f
                     val entry = MealEntry(
+                        dateIso = targetDate.toString(),
                         name = name.ifBlank { "Logged Meal" },
                         quantityDescription = quantityText.ifBlank { "1 portion" },
                         ingredients = ingredientsText.split(",").map { it.trim() }.filter { it.isNotEmpty() },
-                        calories = caloriesStr.toIntOrNull() ?: 0,
-                        proteinGrams = proteinStr.toFloatOrNull() ?: 0f,
-                        carbsGrams = carbsStr.toFloatOrNull() ?: 0f,
-                        fatGrams = fatStr.toFloatOrNull() ?: 0f,
-                        fiberGrams = fiberStr.toFloatOrNull() ?: 0f,
-                        aiNotes = initialEstimate.healthTip
+                        calories = cal,
+                        proteinGrams = prot,
+                        carbsGrams = carbs,
+                        fatGrams = fat,
+                        fiberGrams = fiber,
+                        aiNotes = initialEstimate.healthTip,
+                        mealSlot = selectedSlot,
+                        mealSlotAssigned = true,
+                        healthScore = NutritionAnalyzer.computeMealHealthScore(cal, prot, carbs, fat, fiber)
                     )
                     onConfirmSave(entry)
-                }
+                },
+                shape = RoundedCornerShape(50),
+                colors = ButtonDefaults.buttonColors(containerColor = BitePalColors.PrimaryEmerald)
             ) {
-                Text("Save Meal")
+                Text("Save Meal", fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
@@ -1407,18 +1866,20 @@ fun ReviewAndAdjustDialog(
         val targetComp = componentsList.getOrNull(index) ?: return@let
         AlertDialog(
             onDismissRequest = { editingComponentIndex = null },
-            title = { Text("Adjust '${targetComp.name}' with AI", fontWeight = FontWeight.Bold) },
+            containerColor = BitePalColors.CardWhite,
+            title = { Text("Adjust '${targetComp.name}'", fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "Describe your adjustment for '${targetComp.name}' (e.g., '180g steamed carrots with butter'):",
+                        "Describe your adjustment (e.g., '180g steamed carrots with butter'):",
                         style = MaterialTheme.typography.bodySmall
                     )
                     OutlinedTextField(
                         value = componentAdjustPrompt,
                         onValueChange = { componentAdjustPrompt = it },
-                        label = { Text("Component description / adjustment") },
-                        modifier = Modifier.fillMaxWidth()
+                        label = { Text("Component adjustment") },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp)
                     )
                 }
             },
@@ -1443,11 +1904,12 @@ fun ReviewAndAdjustDialog(
                             }
                         }
                     },
-                    enabled = !isAnalyzingComponent && componentAdjustPrompt.isNotBlank()
+                    enabled = !isAnalyzingComponent && componentAdjustPrompt.isNotBlank(),
+                    shape = RoundedCornerShape(50)
                 ) {
                     Icon(Icons.Default.AutoAwesome, contentDescription = null)
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text(if (isAnalyzingComponent) "Re-analyzing..." else "AI Re-Analyze")
+                    Text(if (isAnalyzingComponent) "Analyzing..." else "AI Re-Analyze")
                 }
             },
             dismissButton = {
@@ -1464,63 +1926,230 @@ fun WeeklyReportScreen(appState: AppStateData) {
     val report = remember(appState) {
         NutritionAnalyzer.generateWeeklyReport(appState)
     }
+    val streakInfo = remember(appState.meals) {
+        NutritionAnalyzer.calculateStreaks(appState.meals)
+    }
+    val scoreColor = healthScoreColor(report.healthyScore)
+    val animatedScore by animateFloatAsState(
+        targetValue = (report.healthyScore / 100f).coerceIn(0f, 1f),
+        animationSpec = tween(800, easing = FastOutSlowInEasing),
+        label = "weekly_score"
+    )
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        // Hero Weekly Healthy Score Card
         item {
             Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+                shape = RoundedCornerShape(28.dp),
+                colors = CardDefaults.cardColors(containerColor = BitePalColors.CardWhite),
+                border = BorderStroke(1.dp, BitePalColors.BorderSoft),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .background(
+                            Brush.linearGradient(
+                                listOf(BitePalColors.SurfaceMint, BitePalColors.SurfaceSky)
+                            )
+                        )
                         .padding(20.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Box(
+                        modifier = Modifier.size(96.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            val strokePx = 11.dp.toPx()
+                            val sz = Size(size.width - strokePx, size.height - strokePx)
+                            val tl = Offset(strokePx / 2f, strokePx / 2f)
+                            drawArc(
+                                color = Color.White.copy(alpha = 0.8f),
+                                startAngle = 0f,
+                                sweepAngle = 360f,
+                                useCenter = false,
+                                topLeft = tl,
+                                size = sz,
+                                style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                            )
+                            if (animatedScore > 0.01f) {
+                                drawArc(
+                                    color = scoreColor,
+                                    startAngle = -90f,
+                                    sweepAngle = animatedScore * 360f,
+                                    useCenter = false,
+                                    topLeft = tl,
+                                    size = sz,
+                                    style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                                )
+                            }
+                        }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                text = "${report.healthyScore}",
+                                fontSize = 26.sp,
+                                fontWeight = FontWeight.Black,
+                                color = BitePalColors.TextPrimary
+                            )
+                            Text(
+                                text = "/ 100",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = BitePalColors.TextSecondary
+                            )
+                        }
+                    }
+
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
                             "Weekly Healthy Score",
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            "Calculated from calorie goal adherence, macro balance, dietary fiber, and daily water intake.",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(16.dp))
-                    Box(
-                        modifier = Modifier
-                            .size(76.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            "${report.healthyScore}/100",
-                            color = Color.White,
                             fontWeight = FontWeight.ExtraBold,
-                            fontSize = 18.sp
+                            color = BitePalColors.TextPrimary
                         )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            MascotMiniBadge(species = appState.mascotSpecies, modifier = Modifier.size(30.dp))
+                            Text(
+                                text = when {
+                                    report.healthyScore >= 80 -> "${appState.effectiveMascotName()} is SO proud of you!"
+                                    report.healthyScore >= 55 -> "Great balance—tiny tweaks boost it higher!"
+                                    report.healthyScore > 0 -> "Let's build momentum together!"
+                                    else -> "Log a meal to unlock your score!"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = BitePalColors.TextSecondary
+                            )
+                        }
                     }
                 }
             }
         }
 
+        // 4-Tile Consistency & Streak Grid
         item {
-            Card(shape = RoundedCornerShape(20.dp)) {
-                Column(modifier = Modifier.padding(18.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    InsightStatCard("🔥", "Current Streak", "${streakInfo.currentStreak} days", BitePalColors.SurfacePeach, Modifier.weight(1f))
+                    InsightStatCard("🏆", "Best Streak", "${streakInfo.bestStreak} days", BitePalColors.SurfaceBerry, Modifier.weight(1f))
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    InsightStatCard("📅", "Active Days", "${streakInfo.activeDaysLast7} / 7", BitePalColors.SurfaceMint, Modifier.weight(1f))
+                    InsightStatCard("💧", "Avg Water", "${report.avgWaterMl} ml", BitePalColors.SurfaceSky, Modifier.weight(1f))
+                }
+            }
+        }
+
+        // Macro Calorie Split Bar Card
+        item {
+            val totalMacroCals = (report.avgProteinG * 4f + report.avgCarbsG * 4f + report.avgFatG * 9f).coerceAtLeast(1f)
+            val protPct = ((report.avgProteinG * 4f / totalMacroCals) * 100f).roundToInt()
+            val carbPct = ((report.avgCarbsG * 4f / totalMacroCals) * 100f).roundToInt()
+            val fatPct = (100 - protPct - carbPct).coerceAtLeast(0)
+
+            Card(
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = BitePalColors.CardWhite),
+                border = BorderStroke(1.dp, BitePalColors.BorderSoft),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
-                        "7-Day Calorie Trend (vs ${appState.dailyCalorieGoal} kcal Goal)",
+                        "Macro Energy Split",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.ExtraBold,
+                        color = BitePalColors.TextPrimary
                     )
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(14.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(BitePalColors.SurfaceWarmMuted)
+                    ) {
+                        if (report.avgCalories > 0) {
+                            if (protPct > 0) {
+                                Box(
+                                    modifier = Modifier
+                                        .weight(protPct.toFloat())
+                                        .fillMaxHeight()
+                                        .background(BitePalColors.MacroProtein)
+                                )
+                            }
+                            if (carbPct > 0) {
+                                Box(
+                                    modifier = Modifier
+                                        .weight(carbPct.toFloat())
+                                        .fillMaxHeight()
+                                        .background(BitePalColors.MacroCarbs)
+                                )
+                            }
+                            if (fatPct > 0) {
+                                Box(
+                                    modifier = Modifier
+                                        .weight(fatPct.toFloat())
+                                        .fillMaxHeight()
+                                        .background(BitePalColors.MacroFat)
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        MacroPill("Protein $protPct%", "${report.avgProteinG.toInt()}g", BitePalColors.MacroProtein)
+                        MacroPill("Carbs $carbPct%", "${report.avgCarbsG.toInt()}g", BitePalColors.MacroCarbs)
+                        MacroPill("Fat $fatPct%", "${report.avgFatG.toInt()}g", BitePalColors.MacroFat)
+                        MacroPill("Fiber", "${report.avgFiberG.toInt()}g", BitePalColors.MacroFiber)
+                    }
+                }
+            }
+        }
+
+        // Colorful 7-Day Calorie Trend Chart
+        item {
+            Card(
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = BitePalColors.CardWhite),
+                border = BorderStroke(1.dp, BitePalColors.BorderSoft),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(18.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "7-Day Calorie Trend",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = BitePalColors.TextPrimary
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = BitePalColors.SurfacePeach
+                        ) {
+                            Text(
+                                "Goal ${appState.dailyCalorieGoal}",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = BitePalColors.AccentCoral,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
                     Spacer(modifier = Modifier.height(16.dp))
 
                     val maxCal = maxOf(
@@ -1533,31 +2162,41 @@ fun WeeklyReportScreen(appState: AppStateData) {
                             .fillMaxWidth()
                             .height(150.dp)
                     ) {
-                        val barWidth = size.width / (report.dailySummaries.size * 2f)
+                        val slotW = size.width / report.dailySummaries.size
+                        val barWidth = slotW * 0.52f
                         val goalY = size.height * (1f - (appState.dailyCalorieGoal.toFloat() / maxCal))
 
                         drawLine(
-                            color = Color(0xFFFB8C00),
+                            color = BitePalColors.XpGold,
                             start = Offset(0f, goalY),
                             end = Offset(size.width, goalY),
                             strokeWidth = 4f
                         )
 
                         report.dailySummaries.forEachIndexed { index, (_, summary) ->
+                            val x = index * slotW + (slotW - barWidth) / 2f
+                            // Track bar
+                            drawRoundRect(
+                                color = BitePalColors.SurfaceWarmMuted,
+                                topLeft = Offset(x, 0f),
+                                size = Size(barWidth, size.height),
+                                cornerRadius = CornerRadius(14f, 14f)
+                            )
                             val ratio = (summary.calories.toFloat() / maxCal).coerceIn(0f, 1f)
                             val barHeight = size.height * ratio
-                            val x = index * (size.width / report.dailySummaries.size) + barWidth / 2f
-                            val barColor = if (summary.calories > appState.dailyCalorieGoal) {
-                                Color(0xFFE53935)
-                            } else {
-                                Color(0xFF1B6B50)
+                            if (barHeight > 0f) {
+                                val barColor = if (summary.calories > appState.dailyCalorieGoal) {
+                                    BitePalColors.HeartPink
+                                } else {
+                                    BitePalColors.PrimaryEmeraldBright
+                                }
+                                drawRoundRect(
+                                    color = barColor,
+                                    topLeft = Offset(x, size.height - barHeight),
+                                    size = Size(barWidth, barHeight),
+                                    cornerRadius = CornerRadius(14f, 14f)
+                                )
                             }
-                            drawRoundRect(
-                                color = barColor,
-                                topLeft = Offset(x, size.height - barHeight),
-                                size = Size(barWidth, barHeight),
-                                cornerRadius = CornerRadius(10f, 10f)
-                            )
                         }
                     }
 
@@ -1569,14 +2208,16 @@ fun WeeklyReportScreen(appState: AppStateData) {
                         report.dailySummaries.forEach { (date, sum) ->
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(
-                                    date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()),
+                                    date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()).take(3),
                                     style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.Bold,
+                                    color = BitePalColors.TextPrimary
                                 )
                                 Text(
                                     "${sum.calories}",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    fontSize = 10.sp,
+                                    color = BitePalColors.TextSecondary
                                 )
                             }
                         }
@@ -1585,51 +2226,60 @@ fun WeeklyReportScreen(appState: AppStateData) {
             }
         }
 
+        // Actionable Insights
         item {
-            Card(shape = RoundedCornerShape(20.dp)) {
-                Column(modifier = Modifier.padding(18.dp)) {
+            Card(
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = BitePalColors.CardWhite),
+                border = BorderStroke(1.dp, BitePalColors.BorderSoft),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        "Daily Averages (Active Days)",
+                        "Smart Coach Insights",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.ExtraBold,
+                        color = BitePalColors.TextPrimary
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        MacroPill("Avg Cal", "${report.avgCalories}", Color(0xFF1B6B50))
-                        MacroPill("Protein", "${report.avgProteinG.toInt()}g", Color(0xFF1E88E5))
-                        MacroPill("Carbs", "${report.avgCarbsG.toInt()}g", Color(0xFFFB8C00))
-                        MacroPill("Fat", "${report.avgFatG.toInt()}g", Color(0xFFE53935))
-                        MacroPill("Water", "${report.avgWaterMl}ml", Color(0xFF0288D1))
-                    }
-                }
-            }
-        }
-
-        item {
-            Card(shape = RoundedCornerShape(20.dp)) {
-                Column(modifier = Modifier.padding(18.dp)) {
-                    Text(
-                        "Nutrient Balance & Diet Adjustments",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
                     report.insights.forEach { insight ->
-                        Row(
-                            modifier = Modifier.padding(vertical = 6.dp),
-                            verticalAlignment = Alignment.Top
+                        val isPositive = insight.startsWith("On-Target") || insight.startsWith("Solid")
+                        val isHydration = insight.startsWith("Hydration")
+                        val bg = when {
+                            isPositive -> BitePalColors.SurfaceMint
+                            isHydration -> BitePalColors.SurfaceSky
+                            else -> BitePalColors.SurfacePeach
+                        }
+                        val tint = when {
+                            isPositive -> BitePalColors.PrimaryEmerald
+                            isHydration -> BitePalColors.WaterCyan
+                            else -> BitePalColors.AccentCoral
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = bg,
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Icon(
-                                Icons.Default.CheckCircleOutline,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text(insight, style = MaterialTheme.typography.bodyMedium)
+                            Row(
+                                modifier = Modifier.padding(12.dp),
+                                verticalAlignment = Alignment.Top,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = when {
+                                        isPositive -> Icons.Default.CheckCircle
+                                        isHydration -> Icons.Default.WaterDrop
+                                        else -> Icons.Default.Lightbulb
+                                    },
+                                    contentDescription = null,
+                                    tint = tint,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Text(
+                                    insight,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = BitePalColors.TextPrimary
+                                )
+                            }
                         }
                     }
                 }
@@ -1639,20 +2289,57 @@ fun WeeklyReportScreen(appState: AppStateData) {
 }
 
 @Composable
+private fun InsightStatCard(
+    emoji: String,
+    label: String,
+    value: String,
+    bgColor: Color,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(22.dp),
+        color = bgColor,
+        modifier = modifier
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(emoji, fontSize = 20.sp)
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Black,
+                color = BitePalColors.TextPrimary
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = BitePalColors.TextSecondary,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+    }
+}
+
+@Composable
 fun GoalAndApiSettingsDialog(
     currentState: AppStateData,
     onDismiss: () -> Unit,
-    onSave: (Int, Int, String) -> Unit,
+    onSave: (Int, Int, String, MascotSpecies, String) -> Unit,
     onExportBackup: () -> Unit,
     onImportBackup: () -> Unit
 ) {
     var calGoal by remember { mutableStateOf(currentState.dailyCalorieGoal.toString()) }
     var waterGoal by remember { mutableStateOf(currentState.dailyWaterGoalMl.toString()) }
     var apiKey by remember { mutableStateOf(currentState.customApiKey) }
+    var selectedSpecies by remember { mutableStateOf(currentState.mascotSpecies) }
+    var petNickname by remember { mutableStateOf(currentState.mascotName) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Settings & Backup", fontWeight = FontWeight.Bold) },
+        containerColor = BitePalColors.CardWhite,
+        title = { Text("Companion, Goals & Backup", fontWeight = FontWeight.ExtraBold) },
         text = {
             Column(
                 modifier = Modifier
@@ -1660,56 +2347,132 @@ fun GoalAndApiSettingsDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text("App Goals", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                Text(
+                    "Choose Your Companion",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = BitePalColors.PrimaryEmerald,
+                    fontWeight = FontWeight.ExtraBold
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    MascotSpecies.entries.forEach { sp ->
+                        val isSelected = sp == selectedSpecies
+                        Surface(
+                            onClick = { selectedSpecies = sp },
+                            shape = RoundedCornerShape(18.dp),
+                            color = if (isSelected) BitePalColors.SurfaceMint else BitePalColors.BackgroundCream,
+                            border = BorderStroke(
+                                width = if (isSelected) 2.dp else 1.dp,
+                                color = if (isSelected) BitePalColors.PrimaryEmerald else BitePalColors.BorderSoft
+                            ),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                MascotMiniBadge(species = sp, modifier = Modifier.size(44.dp))
+                                Text(
+                                    text = sp.speciesLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = BitePalColors.TextPrimary,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = petNickname,
+                    onValueChange = { petNickname = it },
+                    label = { Text("Companion Nickname") },
+                    placeholder = { Text(selectedSpecies.defaultName) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp)
+                )
+
+                HorizontalDivider(color = BitePalColors.BorderSoft)
+
+                Text(
+                    "Daily Targets",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = BitePalColors.PrimaryEmerald,
+                    fontWeight = FontWeight.ExtraBold
+                )
                 OutlinedTextField(
                     value = calGoal,
                     onValueChange = { calGoal = it },
                     label = { Text("Daily Max Calorie Goal (kcal)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp)
                 )
                 OutlinedTextField(
                     value = waterGoal,
                     onValueChange = { waterGoal = it },
                     label = { Text("Daily Water Goal (ml)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp)
                 )
                 OutlinedTextField(
                     value = apiKey,
                     onValueChange = { apiKey = it },
                     label = { Text("Gemini API Key (optional)") },
                     visualTransformation = PasswordVisualTransformation(),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp)
                 )
 
-                HorizontalDivider()
+                HorizontalDivider(color = BitePalColors.BorderSoft)
 
-                Text("Data Backup & Restore", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 Text(
-                    "Currently saved: ${currentState.meals.size} meals, ${currentState.customBarcodes.size} custom barcodes.",
+                    "Data Backup & Restore",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = BitePalColors.PrimaryEmerald,
+                    fontWeight = FontWeight.ExtraBold
+                )
+                Text(
+                    "Saved: ${currentState.meals.size} meals, ${currentState.customBarcodes.size} custom barcodes, ${currentState.totalXp} XP.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = BitePalColors.TextSecondary
                 )
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
                         onClick = onExportBackup,
+                        shape = RoundedCornerShape(50),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Icon(Icons.Default.UploadFile, contentDescription = null)
+                        Icon(Icons.Default.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
                         Text("Backup")
                     }
                     OutlinedButton(
                         onClick = onImportBackup,
+                        shape = RoundedCornerShape(50),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Icon(Icons.Default.FileDownload, contentDescription = null)
+                        Icon(Icons.Default.FileDownload, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
                         Text("Restore")
                     }
                 }
+
+                Text(
+                    text = "NutriTrack AI v${BuildConfig.VERSION_NAME}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = BitePalColors.TextSecondary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp)
+                )
             }
         },
         confirmButton = {
@@ -1718,11 +2481,15 @@ fun GoalAndApiSettingsDialog(
                     onSave(
                         calGoal.toIntOrNull()?.coerceIn(800, 10000) ?: 2000,
                         waterGoal.toIntOrNull()?.coerceIn(500, 10000) ?: 2500,
-                        apiKey.trim()
+                        apiKey.trim(),
+                        selectedSpecies,
+                        petNickname.trim()
                     )
-                }
+                },
+                shape = RoundedCornerShape(50),
+                colors = ButtonDefaults.buttonColors(containerColor = BitePalColors.PrimaryEmerald)
             ) {
-                Text("Save Settings")
+                Text("Save Settings", fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
@@ -1747,18 +2514,18 @@ fun CreateCustomBarcodeDialog(
     var carbsStr by remember { mutableStateOf("") }
     var fatStr by remember { mutableStateOf("") }
     var fiberStr by remember { mutableStateOf("") }
-
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = BitePalColors.CardWhite,
         title = {
             Column {
                 Text("Unknown Barcode: $barcode", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "Product not found in OpenFoodFacts. Enter 100g values below (will automatically scale to your ${defaultGrams.toInt()}g portion):",
+                    "Product not found in OpenFoodFacts. Enter 100g values below (scales to ${defaultGrams.toInt()}g):",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = BitePalColors.TextSecondary
                 )
             }
         },
@@ -1775,33 +2542,33 @@ fun CreateCustomBarcodeDialog(
                     label = { Text("Food Title / Name *") },
                     placeholder = { Text("e.g. Protein Bar") },
                     modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp)
                 )
-
                 OutlinedTextField(
                     value = brand,
                     onValueChange = { brand = it },
                     label = { Text("Brand Name (Optional)") },
                     placeholder = { Text("e.g. FitBrand") },
                     modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp)
                 )
-
                 Text(
                     "Nutritional Values per 100g:",
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
+                    color = BitePalColors.PrimaryEmerald
                 )
-
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = caloriesStr,
                         onValueChange = { caloriesStr = it },
-                        label = { Text("Calories (kcal) *") },
+                        label = { Text("Calories *") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.weight(1f),
-                        singleLine = true
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp)
                     )
                     OutlinedTextField(
                         value = proteinStr,
@@ -1809,10 +2576,10 @@ fun CreateCustomBarcodeDialog(
                         label = { Text("Protein (g) *") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.weight(1f),
-                        singleLine = true
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp)
                     )
                 }
-
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = carbsStr,
@@ -1820,7 +2587,8 @@ fun CreateCustomBarcodeDialog(
                         label = { Text("Carbs (g) *") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.weight(1f),
-                        singleLine = true
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp)
                     )
                     OutlinedTextField(
                         value = fatStr,
@@ -1828,25 +2596,21 @@ fun CreateCustomBarcodeDialog(
                         label = { Text("Fat (g) *") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.weight(1f),
-                        singleLine = true
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp)
                     )
                 }
-
                 OutlinedTextField(
                     value = fiberStr,
                     onValueChange = { fiberStr = it },
                     label = { Text("Fiber (g) (Optional)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp)
                 )
-
                 errorMessage?.let { err ->
-                    Text(
-                        err,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall
-                    )
+                    Text(err, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
             }
         },
@@ -1868,18 +2632,20 @@ fun CreateCustomBarcodeDialog(
                         return@Button
                     }
 
-                    val newItem = CustomBarcodeItem(
-                        barcode = barcode,
-                        name = title.trim(),
-                        brand = brand.trim(),
-                        caloriesPer100g = cal,
-                        proteinPer100g = prot,
-                        carbsPer100g = carbs,
-                        fatPer100g = fat,
-                        fiberPer100g = fiber
+                    onSave(
+                        CustomBarcodeItem(
+                            barcode = barcode,
+                            name = title.trim(),
+                            brand = brand.trim(),
+                            caloriesPer100g = cal,
+                            proteinPer100g = prot,
+                            carbsPer100g = carbs,
+                            fatPer100g = fat,
+                            fiberPer100g = fiber
+                        )
                     )
-                    onSave(newItem)
-                }
+                },
+                shape = RoundedCornerShape(50)
             ) {
                 Text("Save & Log")
             }
@@ -1900,22 +2666,23 @@ fun RecipeSuggestionDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = BitePalColors.CardWhite,
         title = {
             Column {
-                Text(recipe.recipeTitle, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+                Text(recipe.recipeTitle, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleLarge)
                 Spacer(modifier = Modifier.height(2.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         Icons.Default.Timer,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp),
-                        tint = MaterialTheme.colorScheme.primary
+                        tint = BitePalColors.PrimaryEmerald
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         recipe.prepAndCookTime,
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary
+                        color = BitePalColors.PrimaryEmerald
                     )
                 }
             }
@@ -1927,22 +2694,22 @@ fun RecipeSuggestionDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Card(
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f))
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = BitePalColors.SurfaceMint
                 ) {
                     Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.Top) {
                         Icon(
                             Icons.Default.AutoAwesome,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = BitePalColors.PrimaryEmerald,
                             modifier = Modifier.size(20.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             recipe.summaryAndRationale,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = BitePalColors.TextPrimary
                         )
                     }
                 }
@@ -1951,28 +2718,27 @@ fun RecipeSuggestionDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    MacroPill("Cal", "${recipe.calories}", Color(0xFF1B6B50))
-                    MacroPill("Protein", "${recipe.proteinGrams.toInt()}g", Color(0xFF1E88E5))
-                    MacroPill("Carbs", "${recipe.carbsGrams.toInt()}g", Color(0xFFFB8C00))
-                    MacroPill("Fat", "${recipe.fatGrams.toInt()}g", Color(0xFFE53935))
-                    MacroPill("Fiber", "${recipe.fiberGrams.toInt()}g", Color(0xFF43A047))
+                    MacroPill("Cal", "${recipe.calories}", BitePalColors.PrimaryEmerald)
+                    MacroPill("Protein", "${recipe.proteinGrams.toInt()}g", BitePalColors.MacroProtein)
+                    MacroPill("Carbs", "${recipe.carbsGrams.toInt()}g", BitePalColors.MacroCarbs)
+                    MacroPill("Fat", "${recipe.fatGrams.toInt()}g", BitePalColors.MacroFat)
                 }
 
-                Text("Ingredients:", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                Text("Ingredients:", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = BitePalColors.PrimaryEmeraldDark)
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     recipe.ingredientsList.forEach { item ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("• ", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                            Text("• ", fontWeight = FontWeight.Bold, color = BitePalColors.PrimaryEmerald)
                             Text(item, style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                 }
 
-                Text("Instructions:", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                Text("Instructions:", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = BitePalColors.PrimaryEmeraldDark)
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     recipe.instructions.forEachIndexed { idx, step ->
                         Row(verticalAlignment = Alignment.Top) {
-                            Text("${idx + 1}. ", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                            Text("${idx + 1}. ", fontWeight = FontWeight.Bold, color = BitePalColors.PrimaryEmerald)
                             Text(step, style = MaterialTheme.typography.bodyMedium)
                         }
                     }
@@ -1994,11 +2760,13 @@ fun RecipeSuggestionDialog(
                         healthTip = recipe.summaryAndRationale
                     )
                     onLogRecipe(estimate)
-                }
+                },
+                shape = RoundedCornerShape(50),
+                colors = ButtonDefaults.buttonColors(containerColor = BitePalColors.PrimaryEmerald)
             ) {
                 Icon(Icons.Default.Add, contentDescription = null)
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Log This Meal")
+                Text("Log This Meal", fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {

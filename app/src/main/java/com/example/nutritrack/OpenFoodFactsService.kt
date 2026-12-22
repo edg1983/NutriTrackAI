@@ -30,7 +30,7 @@ class OpenFoodFactsService {
 
             val connection = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
-                setRequestProperty("User-Agent", "NutriTrackAI/1.0 (Android; contact@example.com)")
+                setRequestProperty("User-Agent", "NutriTrackAI/1.3.0 (Android; contact@example.com)")
                 connectTimeout = 15000
                 readTimeout = 15000
             }

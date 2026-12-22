@@ -14,3 +14,4 @@
 -keepclasseswithmembers class com.example.nutritrack.** {
     kotlinx.serialization.KSerializer serializer(...);
 }
+-keepclassmembers enum com.example.nutritrack.** { *; }
