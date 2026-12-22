@@ -160,19 +160,19 @@ fun NutriTrackApp(
 
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
-            containerColor = BitePalColors.BackgroundCream,
+            containerColor = NutriTrackColors.BackgroundCream,
             topBar = {
                 if (selectedTab == 1) {
                     TopAppBar(
                         colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = BitePalColors.BackgroundCream
+                            containerColor = NutriTrackColors.BackgroundCream
                         ),
                         navigationIcon = {
                             IconButton(onClick = { selectedTab = 0 }) {
                                 Icon(
                                     Icons.AutoMirrored.Filled.ArrowBack,
                                     contentDescription = "Back to Today",
-                                    tint = BitePalColors.TextPrimary
+                                    tint = NutriTrackColors.TextPrimary
                                 )
                             }
                         },
@@ -184,7 +184,7 @@ fun NutriTrackApp(
                                 Text(
                                     text = "Log ${pendingMealSlot.emoji} ${pendingMealSlot.label}",
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = BitePalColors.TextPrimary
+                                    color = NutriTrackColors.TextPrimary
                                 )
                             }
                         },
@@ -193,7 +193,7 @@ fun NutriTrackApp(
                                 Text(
                                     "Change Slot",
                                     fontWeight = FontWeight.Bold,
-                                    color = BitePalColors.PrimaryEmerald
+                                    color = NutriTrackColors.PrimaryEmerald
                                 )
                             }
                         }
@@ -210,7 +210,7 @@ fun NutriTrackApp(
                 }
             },
             bottomBar = {
-                BitePalBottomBar(
+                NutriTrackBottomBar(
                     selectedTab = selectedTab,
                     onSelectToday = { selectedTab = 0 },
                     onSelectInsights = { selectedTab = 2 },
@@ -323,7 +323,7 @@ fun NutriTrackApp(
     if (isGeneratingRecipe) {
         AlertDialog(
             onDismissRequest = {},
-            containerColor = BitePalColors.CardWhite,
+            containerColor = NutriTrackColors.CardWhite,
             title = { Text("AI Chef at Work", fontWeight = FontWeight.ExtraBold) },
             text = {
                 Row(
@@ -331,7 +331,7 @@ fun NutriTrackApp(
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     modifier = Modifier.padding(8.dp)
                 ) {
-                    CircularProgressIndicator(color = BitePalColors.PrimaryEmerald)
+                    CircularProgressIndicator(color = NutriTrackColors.PrimaryEmerald)
                     Text("Analyzing intake and crafting a personalized recipe...")
                 }
             },
@@ -448,16 +448,16 @@ fun NutriTrackApp(
 }
 
 @Composable
-private fun BitePalBottomBar(
+private fun NutriTrackBottomBar(
     selectedTab: Int,
     onSelectToday: () -> Unit,
     onSelectInsights: () -> Unit,
     onCenterPlusClick: () -> Unit
 ) {
     Surface(
-        color = BitePalColors.CardWhite,
+        color = NutriTrackColors.CardWhite,
         shadowElevation = 10.dp,
-        border = BorderStroke(1.dp, BitePalColors.BorderSoft),
+        border = BorderStroke(1.dp, NutriTrackColors.BorderSoft),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -480,11 +480,11 @@ private fun BitePalBottomBar(
             Box(
                 modifier = Modifier
                     .size(58.dp)
-                    .shadow(8.dp, CircleShape, ambientColor = BitePalColors.AccentCoral)
+                    .shadow(8.dp, CircleShape, ambientColor = NutriTrackColors.AccentCoral)
                     .clip(CircleShape)
                     .background(
                         Brush.linearGradient(
-                            listOf(BitePalColors.AccentCoral, Color(0xFFFF8C42))
+                            listOf(NutriTrackColors.AccentCoral, Color(0xFFFF8C42))
                         )
                     )
                     .clickable(onClick = onCenterPlusClick),
@@ -515,8 +515,8 @@ private fun BottomNavTabItem(
     selected: Boolean,
     onClick: () -> Unit
 ) {
-    val activeColor = BitePalColors.PrimaryEmerald
-    val inactiveColor = BitePalColors.TextSecondary
+    val activeColor = NutriTrackColors.PrimaryEmerald
+    val inactiveColor = NutriTrackColors.TextSecondary
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -529,7 +529,7 @@ private fun BottomNavTabItem(
         Box(
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
-                .background(if (selected) BitePalColors.SurfaceMint else Color.Transparent)
+                .background(if (selected) NutriTrackColors.SurfaceMint else Color.Transparent)
                 .padding(horizontal = 14.dp, vertical = 4.dp),
             contentAlignment = Alignment.Center
         ) {
@@ -562,7 +562,7 @@ private fun QuickLogBottomSheet(
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = BitePalColors.BackgroundCream,
+        containerColor = NutriTrackColors.BackgroundCream,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     ) {
         Column(
@@ -582,12 +582,12 @@ private fun QuickLogBottomSheet(
                         text = "Feed $mascotName!",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.ExtraBold,
-                        color = BitePalColors.TextPrimary
+                        color = NutriTrackColors.TextPrimary
                     )
                     Text(
                         text = "Pick a meal slot and how you'd like to log it:",
                         style = MaterialTheme.typography.bodySmall,
-                        color = BitePalColors.TextSecondary
+                        color = NutriTrackColors.TextSecondary
                     )
                 }
             }
@@ -611,9 +611,9 @@ private fun QuickLogBottomSheet(
                         },
                         shape = RoundedCornerShape(50),
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = BitePalColors.TextPrimary,
+                            selectedContainerColor = NutriTrackColors.TextPrimary,
                             selectedLabelColor = Color.White,
-                            containerColor = BitePalColors.CardWhite
+                            containerColor = NutriTrackColors.CardWhite
                         )
                     )
                 }
@@ -628,8 +628,8 @@ private fun QuickLogBottomSheet(
                     emoji = "📸",
                     title = "Snap Photo",
                     subtitle = "AI Vision scan",
-                    bgColor = BitePalColors.SurfaceMint,
-                    accentColor = BitePalColors.PrimaryEmerald,
+                    bgColor = NutriTrackColors.SurfaceMint,
+                    accentColor = NutriTrackColors.PrimaryEmerald,
                     modifier = Modifier.weight(1f),
                     onClick = { onChooseMode(LogInputMode.PHOTO) }
                 )
@@ -637,8 +637,8 @@ private fun QuickLogBottomSheet(
                     emoji = "✍️",
                     title = "Describe Meal",
                     subtitle = "Type dish & qty",
-                    bgColor = BitePalColors.SurfacePeach,
-                    accentColor = BitePalColors.AccentCoral,
+                    bgColor = NutriTrackColors.SurfacePeach,
+                    accentColor = NutriTrackColors.AccentCoral,
                     modifier = Modifier.weight(1f),
                     onClick = { onChooseMode(LogInputMode.TEXT) }
                 )
@@ -651,8 +651,8 @@ private fun QuickLogBottomSheet(
                     emoji = "🏷️",
                     title = "Scan Barcode",
                     subtitle = "OpenFoodFacts",
-                    bgColor = BitePalColors.SurfaceSky,
-                    accentColor = BitePalColors.WaterCyan,
+                    bgColor = NutriTrackColors.SurfaceSky,
+                    accentColor = NutriTrackColors.WaterCyan,
                     modifier = Modifier.weight(1f),
                     onClick = { onChooseMode(LogInputMode.BARCODE) }
                 )
@@ -660,8 +660,8 @@ private fun QuickLogBottomSheet(
                     emoji = "⚡",
                     title = "From History",
                     subtitle = "One-tap re-log",
-                    bgColor = BitePalColors.SurfaceLavender,
-                    accentColor = BitePalColors.MacroFat,
+                    bgColor = NutriTrackColors.SurfaceLavender,
+                    accentColor = NutriTrackColors.MacroFat,
                     modifier = Modifier.weight(1f),
                     onClick = { onChooseMode(LogInputMode.HISTORY) }
                 )
@@ -671,8 +671,8 @@ private fun QuickLogBottomSheet(
             Surface(
                 onClick = onSuggestRecipe,
                 shape = RoundedCornerShape(20.dp),
-                color = BitePalColors.SurfaceBerry,
-                border = BorderStroke(1.dp, BitePalColors.HeartPink.copy(alpha = 0.25f)),
+                color = NutriTrackColors.SurfaceBerry,
+                border = BorderStroke(1.dp, NutriTrackColors.HeartPink.copy(alpha = 0.25f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -691,19 +691,19 @@ private fun QuickLogBottomSheet(
                             Text(
                                 text = "AI Chef Recipe Idea",
                                 fontWeight = FontWeight.ExtraBold,
-                                color = BitePalColors.TextPrimary
+                                color = NutriTrackColors.TextPrimary
                             )
                             Text(
                                 text = "Tailored to your remaining calories & macros",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = BitePalColors.TextSecondary
+                                color = NutriTrackColors.TextSecondary
                             )
                         }
                     }
                     Icon(
                         Icons.Default.ChevronRight,
                         contentDescription = null,
-                        tint = BitePalColors.HeartPink
+                        tint = NutriTrackColors.HeartPink
                     )
                 }
             }
@@ -737,7 +737,7 @@ private fun QuickLogTile(
                 text = title,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.ExtraBold,
-                color = BitePalColors.TextPrimary
+                color = NutriTrackColors.TextPrimary
             )
             Text(
                 text = subtitle,
@@ -823,13 +823,13 @@ fun TodayDashboardScreen(
                     text = if (selectedDate == LocalDate.now()) "Today's Meals" else "Meals • ${selectedDate.dayOfMonth} ${selectedDate.month.getDisplayName(TextStyle.SHORT, Locale.getDefault())}",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.ExtraBold,
-                    color = BitePalColors.TextPrimary
+                    color = NutriTrackColors.TextPrimary
                 )
                 Text(
                     text = "${dayMeals.size} logged",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
-                    color = BitePalColors.TextSecondary
+                    color = NutriTrackColors.TextSecondary
                 )
             }
         }
@@ -847,8 +847,8 @@ fun TodayDashboardScreen(
         item {
             Card(
                 shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = BitePalColors.SurfacePeach),
-                border = BorderStroke(1.dp, BitePalColors.AccentCoral.copy(alpha = 0.25f)),
+                colors = CardDefaults.cardColors(containerColor = NutriTrackColors.SurfacePeach),
+                border = BorderStroke(1.dp, NutriTrackColors.AccentCoral.copy(alpha = 0.25f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -859,20 +859,20 @@ fun TodayDashboardScreen(
                         text = "✨ Need Meal Inspiration?",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.ExtraBold,
-                        color = BitePalColors.TextPrimary
+                        color = NutriTrackColors.TextPrimary
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = "Ask AI Chef for a recipe tailored to fill your remaining calories and macro targets.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = BitePalColors.TextSecondary,
+                        color = NutriTrackColors.TextSecondary,
                         textAlign = TextAlign.Center
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     Button(
                         onClick = onSuggestRecipeClick,
                         shape = RoundedCornerShape(50),
-                        colors = ButtonDefaults.buttonColors(containerColor = BitePalColors.AccentCoral),
+                        colors = ButtonDefaults.buttonColors(containerColor = NutriTrackColors.AccentCoral),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Icon(Icons.Default.AutoAwesome, contentDescription = null)
@@ -888,7 +888,7 @@ fun TodayDashboardScreen(
 @Composable
 fun MacroPill(label: String, value: String, color: Color) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = BitePalColors.TextSecondary)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = NutriTrackColors.TextSecondary)
         Surface(
             color = color.copy(alpha = 0.14f),
             shape = RoundedCornerShape(12.dp),
@@ -998,14 +998,14 @@ fun LogMealScreen(
         // Date & slot context pill
         Surface(
             shape = RoundedCornerShape(50),
-            color = BitePalColors.SurfaceMint,
-            border = BorderStroke(1.dp, BitePalColors.PrimaryEmerald.copy(alpha = 0.2f))
+            color = NutriTrackColors.SurfaceMint,
+            border = BorderStroke(1.dp, NutriTrackColors.PrimaryEmerald.copy(alpha = 0.2f))
         ) {
             Text(
                 text = "Saving to ${targetSlot.emoji} ${targetSlot.label} • ${if (selectedDate == LocalDate.now()) "Today" else selectedDate.toString()}",
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Bold,
-                color = BitePalColors.PrimaryEmeraldDark,
+                color = NutriTrackColors.PrimaryEmeraldDark,
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
             )
         }
@@ -1015,7 +1015,7 @@ fun LogMealScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(18.dp))
-                .background(BitePalColors.CardWhite)
+                .background(NutriTrackColors.CardWhite)
                 .padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
@@ -1024,7 +1024,7 @@ fun LogMealScreen(
                 Surface(
                     onClick = { onModeChange(mode) },
                     shape = RoundedCornerShape(14.dp),
-                    color = if (isSelected) BitePalColors.TextPrimary else Color.Transparent,
+                    color = if (isSelected) NutriTrackColors.TextPrimary else Color.Transparent,
                     modifier = Modifier.weight(1f)
                 ) {
                     Column(
@@ -1037,7 +1037,7 @@ fun LogMealScreen(
                             style = MaterialTheme.typography.labelSmall,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (isSelected) Color.White else BitePalColors.TextSecondary,
+                            color = if (isSelected) Color.White else NutriTrackColors.TextSecondary,
                             maxLines = 1
                         )
                     }
@@ -1049,8 +1049,8 @@ fun LogMealScreen(
             LogInputMode.PHOTO -> {
                 Card(
                     shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = BitePalColors.CardWhite),
-                    border = BorderStroke(1.dp, BitePalColors.BorderSoft)
+                    colors = CardDefaults.cardColors(containerColor = NutriTrackColors.CardWhite),
+                    border = BorderStroke(1.dp, NutriTrackColors.BorderSoft)
                 ) {
                     Column(modifier = Modifier.padding(18.dp)) {
                         Text(
@@ -1062,7 +1062,7 @@ fun LogMealScreen(
                         Text(
                             "Take a clear photo of your plate and Gemini AI will detect ingredients, portions, and macros.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = BitePalColors.TextSecondary
+                            color = NutriTrackColors.TextSecondary
                         )
                         Spacer(modifier = Modifier.height(14.dp))
 
@@ -1082,7 +1082,7 @@ fun LogMealScreen(
                                     .fillMaxWidth()
                                     .height(180.dp)
                                     .clip(RoundedCornerShape(18.dp))
-                                    .background(BitePalColors.SurfaceMint)
+                                    .background(NutriTrackColors.SurfaceMint)
                                     .clickable {
                                         val granted = ContextCompat.checkSelfPermission(
                                             context,
@@ -1099,7 +1099,7 @@ fun LogMealScreen(
                                 ) {
                                     Surface(
                                         shape = CircleShape,
-                                        color = BitePalColors.PrimaryEmerald,
+                                        color = NutriTrackColors.PrimaryEmerald,
                                         modifier = Modifier.size(56.dp)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
@@ -1114,7 +1114,7 @@ fun LogMealScreen(
                                     Text(
                                         "Tap to Take Meal Photo",
                                         fontWeight = FontWeight.Bold,
-                                        color = BitePalColors.PrimaryEmeraldDark
+                                        color = NutriTrackColors.PrimaryEmeraldDark
                                     )
                                 }
                             }
@@ -1164,7 +1164,7 @@ fun LogMealScreen(
                                 },
                                 enabled = capturedBitmap != null && !isAnalyzing,
                                 shape = RoundedCornerShape(50),
-                                colors = ButtonDefaults.buttonColors(containerColor = BitePalColors.PrimaryEmerald),
+                                colors = ButtonDefaults.buttonColors(containerColor = NutriTrackColors.PrimaryEmerald),
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Text(if (isAnalyzing) "Scanning..." else "Analyze Photo")
@@ -1177,8 +1177,8 @@ fun LogMealScreen(
             LogInputMode.TEXT -> {
                 Card(
                     shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = BitePalColors.CardWhite),
-                    border = BorderStroke(1.dp, BitePalColors.BorderSoft)
+                    colors = CardDefaults.cardColors(containerColor = NutriTrackColors.CardWhite),
+                    border = BorderStroke(1.dp, NutriTrackColors.BorderSoft)
                 ) {
                     Column(modifier = Modifier.padding(18.dp)) {
                         Text(
@@ -1190,7 +1190,7 @@ fun LogMealScreen(
                         Text(
                             "Write what you ate in plain English and let AI break down calories, macros, and ingredients.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = BitePalColors.TextSecondary
+                            color = NutriTrackColors.TextSecondary
                         )
                         Spacer(modifier = Modifier.height(14.dp))
                         OutlinedTextField(
@@ -1227,7 +1227,7 @@ fun LogMealScreen(
                             },
                             enabled = !isAnalyzing,
                             shape = RoundedCornerShape(50),
-                            colors = ButtonDefaults.buttonColors(containerColor = BitePalColors.AccentCoral),
+                            colors = ButtonDefaults.buttonColors(containerColor = NutriTrackColors.AccentCoral),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Icon(Icons.Default.AutoAwesome, contentDescription = null)
@@ -1241,8 +1241,8 @@ fun LogMealScreen(
             LogInputMode.BARCODE -> {
                 Card(
                     shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = BitePalColors.CardWhite),
-                    border = BorderStroke(1.dp, BitePalColors.BorderSoft)
+                    colors = CardDefaults.cardColors(containerColor = NutriTrackColors.CardWhite),
+                    border = BorderStroke(1.dp, NutriTrackColors.BorderSoft)
                 ) {
                     Column(modifier = Modifier.padding(18.dp)) {
                         Text(
@@ -1254,7 +1254,7 @@ fun LogMealScreen(
                         Text(
                             "Searches OpenFoodFacts and your local custom barcode DB, scaling 100g values to your portion.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = BitePalColors.TextSecondary
+                            color = NutriTrackColors.TextSecondary
                         )
 
                         Spacer(modifier = Modifier.height(14.dp))
@@ -1287,7 +1287,7 @@ fun LogMealScreen(
                             },
                             enabled = !isAnalyzing,
                             shape = RoundedCornerShape(50),
-                            colors = ButtonDefaults.buttonColors(containerColor = BitePalColors.WaterCyan),
+                            colors = ButtonDefaults.buttonColors(containerColor = NutriTrackColors.WaterCyan),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Icon(Icons.Default.QrCodeScanner, contentDescription = null)
@@ -1324,7 +1324,7 @@ fun LogMealScreen(
                             Text(
                                 "Last scanned code: $code",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = BitePalColors.WaterCyan,
+                                color = NutriTrackColors.WaterCyan,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -1335,8 +1335,8 @@ fun LogMealScreen(
             LogInputMode.HISTORY -> {
                 Card(
                     shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = BitePalColors.CardWhite),
-                    border = BorderStroke(1.dp, BitePalColors.BorderSoft)
+                    colors = CardDefaults.cardColors(containerColor = NutriTrackColors.CardWhite),
+                    border = BorderStroke(1.dp, NutriTrackColors.BorderSoft)
                 ) {
                     Column(modifier = Modifier.padding(18.dp)) {
                         Text(
@@ -1348,7 +1348,7 @@ fun LogMealScreen(
                         Text(
                             "Re-log recent favorites or search past meals to tweak portions and save.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = BitePalColors.TextSecondary
+                            color = NutriTrackColors.TextSecondary
                         )
 
                         Spacer(modifier = Modifier.height(12.dp))
@@ -1396,7 +1396,7 @@ fun LogMealScreen(
                             Text(
                                 "No previous meals logged yet. Snap or describe a meal to build your history!",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = BitePalColors.TextSecondary,
+                                color = NutriTrackColors.TextSecondary,
                                 modifier = Modifier.padding(vertical = 8.dp)
                             )
                         } else if (filteredMeals.isEmpty()) {
@@ -1412,7 +1412,7 @@ fun LogMealScreen(
                                     "Recent Favorites:",
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = BitePalColors.MacroFat
+                                    color = NutriTrackColors.MacroFat
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
                                 LazyRow(
@@ -1437,7 +1437,7 @@ fun LogMealScreen(
                                                 )
                                             },
                                             shape = RoundedCornerShape(16.dp),
-                                            color = BitePalColors.SurfaceLavender
+                                            color = NutriTrackColors.SurfaceLavender
                                         ) {
                                             Column(
                                                 modifier = Modifier
@@ -1455,7 +1455,7 @@ fun LogMealScreen(
                                                 Text(
                                                     "${meal.calories} kcal • ★${meal.resolvedHealthScore()}",
                                                     style = MaterialTheme.typography.labelSmall,
-                                                    color = BitePalColors.MacroFat,
+                                                    color = NutriTrackColors.MacroFat,
                                                     fontWeight = FontWeight.Bold
                                                 )
                                             }
@@ -1484,8 +1484,8 @@ fun LogMealScreen(
                                             )
                                         },
                                         shape = RoundedCornerShape(16.dp),
-                                        color = BitePalColors.BackgroundCream,
-                                        border = BorderStroke(1.dp, BitePalColors.BorderSoft),
+                                        color = NutriTrackColors.BackgroundCream,
+                                        border = BorderStroke(1.dp, NutriTrackColors.BorderSoft),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Row(
@@ -1504,19 +1504,19 @@ fun LogMealScreen(
                                                 Text(
                                                     "${meal.calories} kcal • ${meal.quantityDescription}",
                                                     style = MaterialTheme.typography.bodySmall,
-                                                    color = BitePalColors.TextSecondary
+                                                    color = NutriTrackColors.TextSecondary
                                                 )
                                             }
                                             Surface(
                                                 shape = CircleShape,
-                                                color = BitePalColors.SurfaceMint,
+                                                color = NutriTrackColors.SurfaceMint,
                                                 modifier = Modifier.size(34.dp)
                                             ) {
                                                 Box(contentAlignment = Alignment.Center) {
                                                     Icon(
                                                         Icons.Default.Add,
                                                         contentDescription = "Log Meal",
-                                                        tint = BitePalColors.PrimaryEmerald,
+                                                        tint = NutriTrackColors.PrimaryEmerald,
                                                         modifier = Modifier.size(18.dp)
                                                     )
                                                 }
@@ -1624,7 +1624,7 @@ fun ReviewAndAdjustDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = BitePalColors.CardWhite,
+        containerColor = NutriTrackColors.CardWhite,
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Review & Save Meal", fontWeight = FontWeight.ExtraBold)
@@ -1652,7 +1652,7 @@ fun ReviewAndAdjustDialog(
                             label = { Text("${slot.emoji} ${slot.label}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold) },
                             shape = RoundedCornerShape(50),
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = BitePalColors.TextPrimary,
+                                selectedContainerColor = NutriTrackColors.TextPrimary,
                                 selectedLabelColor = Color.White
                             )
                         )
@@ -1669,14 +1669,14 @@ fun ReviewAndAdjustDialog(
 
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = BitePalColors.SurfaceMint
+                    color = NutriTrackColors.SurfaceMint
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         Text(
                             "Adjust Portion Scale:",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
-                            color = BitePalColors.PrimaryEmeraldDark
+                            color = NutriTrackColors.PrimaryEmeraldDark
                         )
                         Spacer(modifier = Modifier.height(6.dp))
 
@@ -1712,7 +1712,7 @@ fun ReviewAndAdjustDialog(
                 if (componentsList.isNotEmpty()) {
                     Surface(
                         shape = RoundedCornerShape(16.dp),
-                        color = BitePalColors.BackgroundCream
+                        color = NutriTrackColors.BackgroundCream
                     ) {
                         Column(
                             modifier = Modifier.padding(12.dp),
@@ -1727,12 +1727,12 @@ fun ReviewAndAdjustDialog(
                                     "Detected Components (${componentsList.size}):",
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = BitePalColors.PrimaryEmeraldDark
+                                    color = NutriTrackColors.PrimaryEmeraldDark
                                 )
                                 Text(
                                     "Tap to edit",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = BitePalColors.TextSecondary
+                                    color = NutriTrackColors.TextSecondary
                                 )
                             }
 
@@ -1743,7 +1743,7 @@ fun ReviewAndAdjustDialog(
                                         componentAdjustPrompt = comp.quantityDescription
                                     },
                                     shape = RoundedCornerShape(12.dp),
-                                    color = BitePalColors.CardWhite
+                                    color = NutriTrackColors.CardWhite
                                 ) {
                                     Row(
                                         modifier = Modifier
@@ -1754,13 +1754,13 @@ fun ReviewAndAdjustDialog(
                                     ) {
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(comp.name, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
-                                            Text("${comp.quantityDescription} • ${comp.calories} kcal", style = MaterialTheme.typography.bodySmall, color = BitePalColors.TextSecondary)
-                                            Text("P: ${comp.proteinGrams}g | C: ${comp.carbsGrams}g | F: ${comp.fatGrams}g", style = MaterialTheme.typography.labelSmall, color = BitePalColors.PrimaryEmerald)
+                                            Text("${comp.quantityDescription} • ${comp.calories} kcal", style = MaterialTheme.typography.bodySmall, color = NutriTrackColors.TextSecondary)
+                                            Text("P: ${comp.proteinGrams}g | C: ${comp.carbsGrams}g | F: ${comp.fatGrams}g", style = MaterialTheme.typography.labelSmall, color = NutriTrackColors.PrimaryEmerald)
                                         }
                                         Icon(
                                             Icons.Default.AutoAwesome,
                                             contentDescription = "Adjust Component",
-                                            tint = BitePalColors.PrimaryEmerald
+                                            tint = NutriTrackColors.PrimaryEmerald
                                         )
                                     }
                                 }
@@ -1850,7 +1850,7 @@ fun ReviewAndAdjustDialog(
                     onConfirmSave(entry)
                 },
                 shape = RoundedCornerShape(50),
-                colors = ButtonDefaults.buttonColors(containerColor = BitePalColors.PrimaryEmerald)
+                colors = ButtonDefaults.buttonColors(containerColor = NutriTrackColors.PrimaryEmerald)
             ) {
                 Text("Save Meal", fontWeight = FontWeight.Bold)
             }
@@ -1866,7 +1866,7 @@ fun ReviewAndAdjustDialog(
         val targetComp = componentsList.getOrNull(index) ?: return@let
         AlertDialog(
             onDismissRequest = { editingComponentIndex = null },
-            containerColor = BitePalColors.CardWhite,
+            containerColor = NutriTrackColors.CardWhite,
             title = { Text("Adjust '${targetComp.name}'", fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1945,8 +1945,8 @@ fun WeeklyReportScreen(appState: AppStateData) {
         item {
             Card(
                 shape = RoundedCornerShape(28.dp),
-                colors = CardDefaults.cardColors(containerColor = BitePalColors.CardWhite),
-                border = BorderStroke(1.dp, BitePalColors.BorderSoft),
+                colors = CardDefaults.cardColors(containerColor = NutriTrackColors.CardWhite),
+                border = BorderStroke(1.dp, NutriTrackColors.BorderSoft),
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -1955,7 +1955,7 @@ fun WeeklyReportScreen(appState: AppStateData) {
                         .fillMaxWidth()
                         .background(
                             Brush.linearGradient(
-                                listOf(BitePalColors.SurfaceMint, BitePalColors.SurfaceSky)
+                                listOf(NutriTrackColors.SurfaceMint, NutriTrackColors.SurfaceSky)
                             )
                         )
                         .padding(20.dp),
@@ -1996,12 +1996,12 @@ fun WeeklyReportScreen(appState: AppStateData) {
                                 text = "${report.healthyScore}",
                                 fontSize = 26.sp,
                                 fontWeight = FontWeight.Black,
-                                color = BitePalColors.TextPrimary
+                                color = NutriTrackColors.TextPrimary
                             )
                             Text(
                                 text = "/ 100",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = BitePalColors.TextSecondary
+                                color = NutriTrackColors.TextSecondary
                             )
                         }
                     }
@@ -2011,7 +2011,7 @@ fun WeeklyReportScreen(appState: AppStateData) {
                             "Weekly Healthy Score",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.ExtraBold,
-                            color = BitePalColors.TextPrimary
+                            color = NutriTrackColors.TextPrimary
                         )
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -2026,7 +2026,7 @@ fun WeeklyReportScreen(appState: AppStateData) {
                                     else -> "Log a meal to unlock your score!"
                                 },
                                 style = MaterialTheme.typography.bodySmall,
-                                color = BitePalColors.TextSecondary
+                                color = NutriTrackColors.TextSecondary
                             )
                         }
                     }
@@ -2038,12 +2038,12 @@ fun WeeklyReportScreen(appState: AppStateData) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    InsightStatCard("🔥", "Current Streak", "${streakInfo.currentStreak} days", BitePalColors.SurfacePeach, Modifier.weight(1f))
-                    InsightStatCard("🏆", "Best Streak", "${streakInfo.bestStreak} days", BitePalColors.SurfaceBerry, Modifier.weight(1f))
+                    InsightStatCard("🔥", "Current Streak", "${streakInfo.currentStreak} days", NutriTrackColors.SurfacePeach, Modifier.weight(1f))
+                    InsightStatCard("🏆", "Best Streak", "${streakInfo.bestStreak} days", NutriTrackColors.SurfaceBerry, Modifier.weight(1f))
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    InsightStatCard("📅", "Active Days", "${streakInfo.activeDaysLast7} / 7", BitePalColors.SurfaceMint, Modifier.weight(1f))
-                    InsightStatCard("💧", "Avg Water", "${report.avgWaterMl} ml", BitePalColors.SurfaceSky, Modifier.weight(1f))
+                    InsightStatCard("📅", "Active Days", "${streakInfo.activeDaysLast7} / 7", NutriTrackColors.SurfaceMint, Modifier.weight(1f))
+                    InsightStatCard("💧", "Avg Water", "${report.avgWaterMl} ml", NutriTrackColors.SurfaceSky, Modifier.weight(1f))
                 }
             }
         }
@@ -2057,8 +2057,8 @@ fun WeeklyReportScreen(appState: AppStateData) {
 
             Card(
                 shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = BitePalColors.CardWhite),
-                border = BorderStroke(1.dp, BitePalColors.BorderSoft),
+                colors = CardDefaults.cardColors(containerColor = NutriTrackColors.CardWhite),
+                border = BorderStroke(1.dp, NutriTrackColors.BorderSoft),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -2066,7 +2066,7 @@ fun WeeklyReportScreen(appState: AppStateData) {
                         "Macro Energy Split",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.ExtraBold,
-                        color = BitePalColors.TextPrimary
+                        color = NutriTrackColors.TextPrimary
                     )
 
                     Row(
@@ -2074,7 +2074,7 @@ fun WeeklyReportScreen(appState: AppStateData) {
                             .fillMaxWidth()
                             .height(14.dp)
                             .clip(RoundedCornerShape(50))
-                            .background(BitePalColors.SurfaceWarmMuted)
+                            .background(NutriTrackColors.SurfaceWarmMuted)
                     ) {
                         if (report.avgCalories > 0) {
                             if (protPct > 0) {
@@ -2082,7 +2082,7 @@ fun WeeklyReportScreen(appState: AppStateData) {
                                     modifier = Modifier
                                         .weight(protPct.toFloat())
                                         .fillMaxHeight()
-                                        .background(BitePalColors.MacroProtein)
+                                        .background(NutriTrackColors.MacroProtein)
                                 )
                             }
                             if (carbPct > 0) {
@@ -2090,7 +2090,7 @@ fun WeeklyReportScreen(appState: AppStateData) {
                                     modifier = Modifier
                                         .weight(carbPct.toFloat())
                                         .fillMaxHeight()
-                                        .background(BitePalColors.MacroCarbs)
+                                        .background(NutriTrackColors.MacroCarbs)
                                 )
                             }
                             if (fatPct > 0) {
@@ -2098,7 +2098,7 @@ fun WeeklyReportScreen(appState: AppStateData) {
                                     modifier = Modifier
                                         .weight(fatPct.toFloat())
                                         .fillMaxHeight()
-                                        .background(BitePalColors.MacroFat)
+                                        .background(NutriTrackColors.MacroFat)
                                 )
                             }
                         }
@@ -2108,10 +2108,10 @@ fun WeeklyReportScreen(appState: AppStateData) {
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        MacroPill("Protein $protPct%", "${report.avgProteinG.toInt()}g", BitePalColors.MacroProtein)
-                        MacroPill("Carbs $carbPct%", "${report.avgCarbsG.toInt()}g", BitePalColors.MacroCarbs)
-                        MacroPill("Fat $fatPct%", "${report.avgFatG.toInt()}g", BitePalColors.MacroFat)
-                        MacroPill("Fiber", "${report.avgFiberG.toInt()}g", BitePalColors.MacroFiber)
+                        MacroPill("Protein $protPct%", "${report.avgProteinG.toInt()}g", NutriTrackColors.MacroProtein)
+                        MacroPill("Carbs $carbPct%", "${report.avgCarbsG.toInt()}g", NutriTrackColors.MacroCarbs)
+                        MacroPill("Fat $fatPct%", "${report.avgFatG.toInt()}g", NutriTrackColors.MacroFat)
+                        MacroPill("Fiber", "${report.avgFiberG.toInt()}g", NutriTrackColors.MacroFiber)
                     }
                 }
             }
@@ -2121,8 +2121,8 @@ fun WeeklyReportScreen(appState: AppStateData) {
         item {
             Card(
                 shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = BitePalColors.CardWhite),
-                border = BorderStroke(1.dp, BitePalColors.BorderSoft),
+                colors = CardDefaults.cardColors(containerColor = NutriTrackColors.CardWhite),
+                border = BorderStroke(1.dp, NutriTrackColors.BorderSoft),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(18.dp)) {
@@ -2135,17 +2135,17 @@ fun WeeklyReportScreen(appState: AppStateData) {
                             "7-Day Calorie Trend",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.ExtraBold,
-                            color = BitePalColors.TextPrimary
+                            color = NutriTrackColors.TextPrimary
                         )
                         Surface(
                             shape = RoundedCornerShape(50),
-                            color = BitePalColors.SurfacePeach
+                            color = NutriTrackColors.SurfacePeach
                         ) {
                             Text(
                                 "Goal ${appState.dailyCalorieGoal}",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = BitePalColors.AccentCoral,
+                                color = NutriTrackColors.AccentCoral,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                             )
                         }
@@ -2167,7 +2167,7 @@ fun WeeklyReportScreen(appState: AppStateData) {
                         val goalY = size.height * (1f - (appState.dailyCalorieGoal.toFloat() / maxCal))
 
                         drawLine(
-                            color = BitePalColors.XpGold,
+                            color = NutriTrackColors.XpGold,
                             start = Offset(0f, goalY),
                             end = Offset(size.width, goalY),
                             strokeWidth = 4f
@@ -2177,7 +2177,7 @@ fun WeeklyReportScreen(appState: AppStateData) {
                             val x = index * slotW + (slotW - barWidth) / 2f
                             // Track bar
                             drawRoundRect(
-                                color = BitePalColors.SurfaceWarmMuted,
+                                color = NutriTrackColors.SurfaceWarmMuted,
                                 topLeft = Offset(x, 0f),
                                 size = Size(barWidth, size.height),
                                 cornerRadius = CornerRadius(14f, 14f)
@@ -2186,9 +2186,9 @@ fun WeeklyReportScreen(appState: AppStateData) {
                             val barHeight = size.height * ratio
                             if (barHeight > 0f) {
                                 val barColor = if (summary.calories > appState.dailyCalorieGoal) {
-                                    BitePalColors.HeartPink
+                                    NutriTrackColors.HeartPink
                                 } else {
-                                    BitePalColors.PrimaryEmeraldBright
+                                    NutriTrackColors.PrimaryEmeraldBright
                                 }
                                 drawRoundRect(
                                     color = barColor,
@@ -2211,13 +2211,13 @@ fun WeeklyReportScreen(appState: AppStateData) {
                                     date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()).take(3),
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = BitePalColors.TextPrimary
+                                    color = NutriTrackColors.TextPrimary
                                 )
                                 Text(
                                     "${sum.calories}",
                                     style = MaterialTheme.typography.labelSmall,
                                     fontSize = 10.sp,
-                                    color = BitePalColors.TextSecondary
+                                    color = NutriTrackColors.TextSecondary
                                 )
                             }
                         }
@@ -2230,8 +2230,8 @@ fun WeeklyReportScreen(appState: AppStateData) {
         item {
             Card(
                 shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = BitePalColors.CardWhite),
-                border = BorderStroke(1.dp, BitePalColors.BorderSoft),
+                colors = CardDefaults.cardColors(containerColor = NutriTrackColors.CardWhite),
+                border = BorderStroke(1.dp, NutriTrackColors.BorderSoft),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -2239,20 +2239,20 @@ fun WeeklyReportScreen(appState: AppStateData) {
                         "Smart Coach Insights",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.ExtraBold,
-                        color = BitePalColors.TextPrimary
+                        color = NutriTrackColors.TextPrimary
                     )
                     report.insights.forEach { insight ->
                         val isPositive = insight.startsWith("On-Target") || insight.startsWith("Solid")
                         val isHydration = insight.startsWith("Hydration")
                         val bg = when {
-                            isPositive -> BitePalColors.SurfaceMint
-                            isHydration -> BitePalColors.SurfaceSky
-                            else -> BitePalColors.SurfacePeach
+                            isPositive -> NutriTrackColors.SurfaceMint
+                            isHydration -> NutriTrackColors.SurfaceSky
+                            else -> NutriTrackColors.SurfacePeach
                         }
                         val tint = when {
-                            isPositive -> BitePalColors.PrimaryEmerald
-                            isHydration -> BitePalColors.WaterCyan
-                            else -> BitePalColors.AccentCoral
+                            isPositive -> NutriTrackColors.PrimaryEmerald
+                            isHydration -> NutriTrackColors.WaterCyan
+                            else -> NutriTrackColors.AccentCoral
                         }
                         Surface(
                             shape = RoundedCornerShape(16.dp),
@@ -2277,7 +2277,7 @@ fun WeeklyReportScreen(appState: AppStateData) {
                                 Text(
                                     insight,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = BitePalColors.TextPrimary
+                                    color = NutriTrackColors.TextPrimary
                                 )
                             }
                         }
@@ -2310,12 +2310,12 @@ private fun InsightStatCard(
                 text = value,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Black,
-                color = BitePalColors.TextPrimary
+                color = NutriTrackColors.TextPrimary
             )
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                color = BitePalColors.TextSecondary,
+                color = NutriTrackColors.TextSecondary,
                 fontWeight = FontWeight.SemiBold
             )
         }
@@ -2338,7 +2338,7 @@ fun GoalAndApiSettingsDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = BitePalColors.CardWhite,
+        containerColor = NutriTrackColors.CardWhite,
         title = { Text("Companion, Goals & Backup", fontWeight = FontWeight.ExtraBold) },
         text = {
             Column(
@@ -2350,7 +2350,7 @@ fun GoalAndApiSettingsDialog(
                 Text(
                     "Choose Your Companion",
                     style = MaterialTheme.typography.titleSmall,
-                    color = BitePalColors.PrimaryEmerald,
+                    color = NutriTrackColors.PrimaryEmerald,
                     fontWeight = FontWeight.ExtraBold
                 )
                 Row(
@@ -2362,10 +2362,10 @@ fun GoalAndApiSettingsDialog(
                         Surface(
                             onClick = { selectedSpecies = sp },
                             shape = RoundedCornerShape(18.dp),
-                            color = if (isSelected) BitePalColors.SurfaceMint else BitePalColors.BackgroundCream,
+                            color = if (isSelected) NutriTrackColors.SurfaceMint else NutriTrackColors.BackgroundCream,
                             border = BorderStroke(
                                 width = if (isSelected) 2.dp else 1.dp,
-                                color = if (isSelected) BitePalColors.PrimaryEmerald else BitePalColors.BorderSoft
+                                color = if (isSelected) NutriTrackColors.PrimaryEmerald else NutriTrackColors.BorderSoft
                             ),
                             modifier = Modifier.weight(1f)
                         ) {
@@ -2379,7 +2379,7 @@ fun GoalAndApiSettingsDialog(
                                     text = sp.speciesLabel,
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = BitePalColors.TextPrimary,
+                                    color = NutriTrackColors.TextPrimary,
                                     maxLines = 1
                                 )
                             }
@@ -2396,12 +2396,12 @@ fun GoalAndApiSettingsDialog(
                     shape = RoundedCornerShape(14.dp)
                 )
 
-                HorizontalDivider(color = BitePalColors.BorderSoft)
+                HorizontalDivider(color = NutriTrackColors.BorderSoft)
 
                 Text(
                     "Daily Targets",
                     style = MaterialTheme.typography.titleSmall,
-                    color = BitePalColors.PrimaryEmerald,
+                    color = NutriTrackColors.PrimaryEmerald,
                     fontWeight = FontWeight.ExtraBold
                 )
                 OutlinedTextField(
@@ -2429,18 +2429,18 @@ fun GoalAndApiSettingsDialog(
                     shape = RoundedCornerShape(14.dp)
                 )
 
-                HorizontalDivider(color = BitePalColors.BorderSoft)
+                HorizontalDivider(color = NutriTrackColors.BorderSoft)
 
                 Text(
                     "Data Backup & Restore",
                     style = MaterialTheme.typography.titleSmall,
-                    color = BitePalColors.PrimaryEmerald,
+                    color = NutriTrackColors.PrimaryEmerald,
                     fontWeight = FontWeight.ExtraBold
                 )
                 Text(
                     "Saved: ${currentState.meals.size} meals, ${currentState.customBarcodes.size} custom barcodes, ${currentState.totalXp} XP.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = BitePalColors.TextSecondary
+                    color = NutriTrackColors.TextSecondary
                 )
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2467,7 +2467,7 @@ fun GoalAndApiSettingsDialog(
                 Text(
                     text = "NutriTrack AI v${BuildConfig.VERSION_NAME}",
                     style = MaterialTheme.typography.labelSmall,
-                    color = BitePalColors.TextSecondary,
+                    color = NutriTrackColors.TextSecondary,
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -2487,7 +2487,7 @@ fun GoalAndApiSettingsDialog(
                     )
                 },
                 shape = RoundedCornerShape(50),
-                colors = ButtonDefaults.buttonColors(containerColor = BitePalColors.PrimaryEmerald)
+                colors = ButtonDefaults.buttonColors(containerColor = NutriTrackColors.PrimaryEmerald)
             ) {
                 Text("Save Settings", fontWeight = FontWeight.Bold)
             }
@@ -2518,14 +2518,14 @@ fun CreateCustomBarcodeDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = BitePalColors.CardWhite,
+        containerColor = NutriTrackColors.CardWhite,
         title = {
             Column {
                 Text("Unknown Barcode: $barcode", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                 Text(
                     "Product not found in OpenFoodFacts. Enter 100g values below (scales to ${defaultGrams.toInt()}g):",
                     style = MaterialTheme.typography.labelSmall,
-                    color = BitePalColors.TextSecondary
+                    color = NutriTrackColors.TextSecondary
                 )
             }
         },
@@ -2558,7 +2558,7 @@ fun CreateCustomBarcodeDialog(
                     "Nutritional Values per 100g:",
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
-                    color = BitePalColors.PrimaryEmerald
+                    color = NutriTrackColors.PrimaryEmerald
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
@@ -2666,7 +2666,7 @@ fun RecipeSuggestionDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = BitePalColors.CardWhite,
+        containerColor = NutriTrackColors.CardWhite,
         title = {
             Column {
                 Text(recipe.recipeTitle, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleLarge)
@@ -2676,13 +2676,13 @@ fun RecipeSuggestionDialog(
                         Icons.Default.Timer,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp),
-                        tint = BitePalColors.PrimaryEmerald
+                        tint = NutriTrackColors.PrimaryEmerald
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         recipe.prepAndCookTime,
                         style = MaterialTheme.typography.labelMedium,
-                        color = BitePalColors.PrimaryEmerald
+                        color = NutriTrackColors.PrimaryEmerald
                     )
                 }
             }
@@ -2696,20 +2696,20 @@ fun RecipeSuggestionDialog(
             ) {
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = BitePalColors.SurfaceMint
+                    color = NutriTrackColors.SurfaceMint
                 ) {
                     Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.Top) {
                         Icon(
                             Icons.Default.AutoAwesome,
                             contentDescription = null,
-                            tint = BitePalColors.PrimaryEmerald,
+                            tint = NutriTrackColors.PrimaryEmerald,
                             modifier = Modifier.size(20.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             recipe.summaryAndRationale,
                             style = MaterialTheme.typography.bodySmall,
-                            color = BitePalColors.TextPrimary
+                            color = NutriTrackColors.TextPrimary
                         )
                     }
                 }
@@ -2718,27 +2718,27 @@ fun RecipeSuggestionDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    MacroPill("Cal", "${recipe.calories}", BitePalColors.PrimaryEmerald)
-                    MacroPill("Protein", "${recipe.proteinGrams.toInt()}g", BitePalColors.MacroProtein)
-                    MacroPill("Carbs", "${recipe.carbsGrams.toInt()}g", BitePalColors.MacroCarbs)
-                    MacroPill("Fat", "${recipe.fatGrams.toInt()}g", BitePalColors.MacroFat)
+                    MacroPill("Cal", "${recipe.calories}", NutriTrackColors.PrimaryEmerald)
+                    MacroPill("Protein", "${recipe.proteinGrams.toInt()}g", NutriTrackColors.MacroProtein)
+                    MacroPill("Carbs", "${recipe.carbsGrams.toInt()}g", NutriTrackColors.MacroCarbs)
+                    MacroPill("Fat", "${recipe.fatGrams.toInt()}g", NutriTrackColors.MacroFat)
                 }
 
-                Text("Ingredients:", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = BitePalColors.PrimaryEmeraldDark)
+                Text("Ingredients:", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = NutriTrackColors.PrimaryEmeraldDark)
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     recipe.ingredientsList.forEach { item ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("• ", fontWeight = FontWeight.Bold, color = BitePalColors.PrimaryEmerald)
+                            Text("• ", fontWeight = FontWeight.Bold, color = NutriTrackColors.PrimaryEmerald)
                             Text(item, style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                 }
 
-                Text("Instructions:", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = BitePalColors.PrimaryEmeraldDark)
+                Text("Instructions:", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = NutriTrackColors.PrimaryEmeraldDark)
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     recipe.instructions.forEachIndexed { idx, step ->
                         Row(verticalAlignment = Alignment.Top) {
-                            Text("${idx + 1}. ", fontWeight = FontWeight.Bold, color = BitePalColors.PrimaryEmerald)
+                            Text("${idx + 1}. ", fontWeight = FontWeight.Bold, color = NutriTrackColors.PrimaryEmerald)
                             Text(step, style = MaterialTheme.typography.bodyMedium)
                         }
                     }
@@ -2762,7 +2762,7 @@ fun RecipeSuggestionDialog(
                     onLogRecipe(estimate)
                 },
                 shape = RoundedCornerShape(50),
-                colors = ButtonDefaults.buttonColors(containerColor = BitePalColors.PrimaryEmerald)
+                colors = ButtonDefaults.buttonColors(containerColor = NutriTrackColors.PrimaryEmerald)
             ) {
                 Icon(Icons.Default.Add, contentDescription = null)
                 Spacer(modifier = Modifier.width(6.dp))

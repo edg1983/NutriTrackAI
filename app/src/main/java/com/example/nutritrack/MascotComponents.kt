@@ -416,7 +416,7 @@ fun AnimatedMascotAvatar(
                         val rumbleAlpha = 0.45f + 0.45f * kotlin.math.abs(sin(breathPhase.toDouble() * 2.5)).toFloat()
                         val waveOffset = sin(breathPhase.toDouble() * 4.0).toFloat() * w * 0.015f
                         drawArc(
-                            color = BitePalColors.AccentCoral.copy(alpha = rumbleAlpha),
+                            color = NutriTrackColors.AccentCoral.copy(alpha = rumbleAlpha),
                             startAngle = 140f,
                             sweepAngle = 80f,
                             useCenter = false,
@@ -425,7 +425,7 @@ fun AnimatedMascotAvatar(
                             style = Stroke(width = strokeW * 0.9f, cap = StrokeCap.Round)
                         )
                         drawArc(
-                            color = BitePalColors.AccentCoral.copy(alpha = rumbleAlpha),
+                            color = NutriTrackColors.AccentCoral.copy(alpha = rumbleAlpha),
                             startAngle = -40f,
                             sweepAngle = 80f,
                             useCenter = false,
@@ -437,24 +437,24 @@ fun AnimatedMascotAvatar(
 
                     // Mood sparkles / Sleepy dots
                     if (effectiveMood == MascotMood.CHEERING) {
-                        val sparkleColor = BitePalColors.XpGold
+                        val sparkleColor = NutriTrackColors.XpGold
                         val orbit = floatCycle * 2f * PI.toFloat()
                         for (i in 0..3) {
                             val angle = orbit + i * (PI.toFloat() / 2f)
                             val sx = cx + cos(angle) * w * 0.42f
                             val sy = h * 0.34f + sin(angle) * h * 0.22f
-                            drawSparkle(Offset(sx, sy), w * 0.045f, if (i % 2 == 0) sparkleColor else BitePalColors.HeartPink)
+                            drawSparkle(Offset(sx, sy), w * 0.045f, if (i % 2 == 0) sparkleColor else NutriTrackColors.HeartPink)
                         }
                     } else if (effectiveMood == MascotMood.SLEEPY) {
                         val drift = floatCycle * h * 0.14f
                         val alpha = (1f - floatCycle).coerceIn(0f, 1f)
                         drawCircle(
-                            color = BitePalColors.MacroFat.copy(alpha = alpha * 0.7f),
+                            color = NutriTrackColors.MacroFat.copy(alpha = alpha * 0.7f),
                             radius = w * 0.028f,
                             center = Offset(cx + w * 0.30f, h * 0.18f - drift)
                         )
                         drawCircle(
-                            color = BitePalColors.WaterCyan.copy(alpha = alpha * 0.55f),
+                            color = NutriTrackColors.WaterCyan.copy(alpha = alpha * 0.55f),
                             radius = w * 0.042f,
                             center = Offset(cx + w * 0.38f, h * 0.10f - drift * 0.8f)
                         )
@@ -473,7 +473,7 @@ fun AnimatedMascotAvatar(
                     drawMiniHeart(
                         center = Offset(cx + driftX, h * 0.35f + driftY),
                         size = w * (0.075f - idx * 0.008f),
-                        color = (if (idx == 2) BitePalColors.XpGold else BitePalColors.HeartPink).copy(alpha = alpha)
+                        color = (if (idx == 2) NutriTrackColors.XpGold else NutriTrackColors.HeartPink).copy(alpha = alpha)
                     )
                 }
             }
@@ -842,9 +842,9 @@ fun MascotMiniBadge(
     species: MascotSpecies,
     modifier: Modifier = Modifier,
     backgroundColor: Color = when (species) {
-        MascotSpecies.RACCOON -> BitePalColors.SurfaceLavender
-        MascotSpecies.FOX -> BitePalColors.SurfacePeach
-        MascotSpecies.PANDA -> BitePalColors.SurfaceMint
+        MascotSpecies.RACCOON -> NutriTrackColors.SurfaceLavender
+        MascotSpecies.FOX -> NutriTrackColors.SurfacePeach
+        MascotSpecies.PANDA -> NutriTrackColors.SurfaceMint
     }
 ) {
     Box(
@@ -943,13 +943,13 @@ fun MascotCompanionCard(
                         onClick = onSwitchPetClick,
                         shape = RoundedCornerShape(50),
                         color = Color.White.copy(alpha = 0.88f),
-                        border = BorderStroke(1.dp, BitePalColors.BorderSoft)
+                        border = BorderStroke(1.dp, NutriTrackColors.BorderSoft)
                     ) {
                         Text(
                             text = "${species.emoji} ${status.petName}",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
-                            color = BitePalColors.TextPrimary,
+                            color = NutriTrackColors.TextPrimary,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                         )
                     }
@@ -976,14 +976,14 @@ fun MascotCompanionCard(
                                 text = quipText ?: status.headline,
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = BitePalColors.TextPrimary
+                                color = NutriTrackColors.TextPrimary
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 text = if (quipText != null) "Tap me anytime for a boost!" else status.speechBubble,
                                 style = MaterialTheme.typography.bodySmall,
                                 lineHeight = 16.sp,
-                                color = BitePalColors.TextSecondary
+                                color = NutriTrackColors.TextSecondary
                             )
                         }
                     }
@@ -999,7 +999,7 @@ fun MascotCompanionCard(
                                 Icon(
                                     imageVector = if (idx < status.heartsFilled) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                                     contentDescription = null,
-                                    tint = if (idx < status.heartsFilled) BitePalColors.HeartPink else BitePalColors.HeartPink.copy(alpha = 0.35f),
+                                    tint = if (idx < status.heartsFilled) NutriTrackColors.HeartPink else NutriTrackColors.HeartPink.copy(alpha = 0.35f),
                                     modifier = Modifier.size(16.dp)
                                 )
                             }
@@ -1007,7 +1007,7 @@ fun MascotCompanionCard(
 
                         Surface(
                             shape = RoundedCornerShape(50),
-                            color = BitePalColors.XpGold.copy(alpha = 0.18f)
+                            color = NutriTrackColors.XpGold.copy(alpha = 0.18f)
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
@@ -1017,7 +1017,7 @@ fun MascotCompanionCard(
                                 Icon(
                                     Icons.Default.Star,
                                     contentDescription = null,
-                                    tint = BitePalColors.XpGold,
+                                    tint = NutriTrackColors.XpGold,
                                     modifier = Modifier.size(12.dp)
                                 )
                                 Text(
@@ -1042,7 +1042,7 @@ fun MascotCompanionCard(
                                 .weight(1f)
                                 .height(6.dp)
                                 .clip(RoundedCornerShape(50)),
-                            color = BitePalColors.XpGold,
+                            color = NutriTrackColors.XpGold,
                             trackColor = Color.White.copy(alpha = 0.7f)
                         )
                         Text(
@@ -1050,7 +1050,7 @@ fun MascotCompanionCard(
                             style = MaterialTheme.typography.labelSmall,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
-                            color = BitePalColors.TextSecondary
+                            color = NutriTrackColors.TextSecondary
                         )
                     }
 
@@ -1059,7 +1059,7 @@ fun MascotCompanionCard(
                             onClick = { onCtaClick(status.suggestedSlot) },
                             shape = RoundedCornerShape(50),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = if (isUrgent) BitePalColors.AccentCoral else BitePalColors.PrimaryEmerald
+                                containerColor = if (isUrgent) NutriTrackColors.AccentCoral else NutriTrackColors.PrimaryEmerald
                             ),
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                             modifier = Modifier.height(34.dp)
@@ -1104,12 +1104,12 @@ fun MealLoggedCelebrationOverlay(
 
     val pieces = remember {
         val palette = listOf(
-            BitePalColors.PrimaryEmeraldBright,
-            BitePalColors.AccentCoral,
-            BitePalColors.XpGold,
-            BitePalColors.HeartPink,
-            BitePalColors.WaterCyan,
-            BitePalColors.MacroFat
+            NutriTrackColors.PrimaryEmeraldBright,
+            NutriTrackColors.AccentCoral,
+            NutriTrackColors.XpGold,
+            NutriTrackColors.HeartPink,
+            NutriTrackColors.WaterCyan,
+            NutriTrackColors.MacroFat
         )
         List(34) { idx ->
             ConfettiPiece(
@@ -1167,7 +1167,7 @@ fun MealLoggedCelebrationOverlay(
         ) {
             Surface(
                 shape = RoundedCornerShape(50),
-                color = BitePalColors.TextPrimary,
+                color = NutriTrackColors.TextPrimary,
                 shadowElevation = 8.dp
             ) {
                 Row(

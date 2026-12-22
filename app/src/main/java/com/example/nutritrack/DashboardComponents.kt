@@ -47,7 +47,7 @@ fun GamifiedTopBar(
     onMascotClick: () -> Unit
 ) {
     Surface(
-        color = BitePalColors.BackgroundCream,
+        color = NutriTrackColors.BackgroundCream,
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -69,12 +69,12 @@ fun GamifiedTopBar(
                         text = "NutriTrack",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.ExtraBold,
-                        color = BitePalColors.TextPrimary
+                        color = NutriTrackColors.TextPrimary
                     )
                     Text(
                         text = "with $mascotName",
                         style = MaterialTheme.typography.labelSmall,
-                        color = BitePalColors.TextSecondary
+                        color = NutriTrackColors.TextSecondary
                     )
                 }
             }
@@ -87,10 +87,10 @@ fun GamifiedTopBar(
                 val streakUrgent = !streakInfo.loggedToday
                 Surface(
                     shape = RoundedCornerShape(50),
-                    color = if (streakUrgent) BitePalColors.AccentCoralSoft else BitePalColors.SurfacePeach,
+                    color = if (streakUrgent) NutriTrackColors.AccentCoralSoft else NutriTrackColors.SurfacePeach,
                     border = BorderStroke(
                         1.dp,
-                        if (streakUrgent) BitePalColors.StreakOrange.copy(alpha = 0.5f) else BitePalColors.BorderSoft
+                        if (streakUrgent) NutriTrackColors.StreakOrange.copy(alpha = 0.5f) else NutriTrackColors.BorderSoft
                     )
                 ) {
                     Row(
@@ -110,7 +110,7 @@ fun GamifiedTopBar(
                                 modifier = Modifier
                                     .size(6.dp)
                                     .clip(CircleShape)
-                                    .background(BitePalColors.StreakOrange)
+                                    .background(NutriTrackColors.StreakOrange)
                             )
                         }
                     }
@@ -119,8 +119,8 @@ fun GamifiedTopBar(
                 // Level badge
                 Surface(
                     shape = RoundedCornerShape(50),
-                    color = BitePalColors.SurfaceMint,
-                    border = BorderStroke(1.dp, BitePalColors.PrimaryEmerald.copy(alpha = 0.2f))
+                    color = NutriTrackColors.SurfaceMint,
+                    border = BorderStroke(1.dp, NutriTrackColors.PrimaryEmerald.copy(alpha = 0.2f))
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
@@ -130,14 +130,14 @@ fun GamifiedTopBar(
                         Icon(
                             Icons.Default.Star,
                             contentDescription = null,
-                            tint = BitePalColors.XpGold,
+                            tint = NutriTrackColors.XpGold,
                             modifier = Modifier.size(14.dp)
                         )
                         Text(
                             text = "${level}",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.ExtraBold,
-                            color = BitePalColors.PrimaryEmeraldDark
+                            color = NutriTrackColors.PrimaryEmeraldDark
                         )
                     }
                 }
@@ -145,15 +145,15 @@ fun GamifiedTopBar(
                 Surface(
                     onClick = onSettingsClick,
                     shape = CircleShape,
-                    color = BitePalColors.CardWhite,
-                    border = BorderStroke(1.dp, BitePalColors.BorderSoft),
+                    color = NutriTrackColors.CardWhite,
+                    border = BorderStroke(1.dp, NutriTrackColors.BorderSoft),
                     modifier = Modifier.size(38.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             Icons.Default.Settings,
                             contentDescription = "Settings",
-                            tint = BitePalColors.TextPrimary,
+                            tint = NutriTrackColors.TextPrimary,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -185,24 +185,24 @@ fun InteractiveWeekCalendarStrip(
 
             val dotColor = when {
                 !hasMeals -> Color.Transparent
-                overGoal -> BitePalColors.AccentCoral
-                else -> BitePalColors.PrimaryEmeraldBright
+                overGoal -> NutriTrackColors.AccentCoral
+                else -> NutriTrackColors.PrimaryEmeraldBright
             }
 
             Surface(
                 onClick = { onSelectDate(date) },
                 shape = RoundedCornerShape(18.dp),
                 color = when {
-                    isSelected -> BitePalColors.TextPrimary
-                    isToday -> BitePalColors.SurfaceMint
-                    else -> BitePalColors.CardWhite
+                    isSelected -> NutriTrackColors.TextPrimary
+                    isToday -> NutriTrackColors.SurfaceMint
+                    else -> NutriTrackColors.CardWhite
                 },
                 border = BorderStroke(
                     width = if (isSelected) 0.dp else 1.dp,
                     color = when {
                         isSelected -> Color.Transparent
-                        isToday -> BitePalColors.PrimaryEmerald.copy(alpha = 0.35f)
-                        else -> BitePalColors.BorderSoft
+                        isToday -> NutriTrackColors.PrimaryEmerald.copy(alpha = 0.35f)
+                        else -> NutriTrackColors.BorderSoft
                     }
                 ),
                 shadowElevation = if (isSelected) 3.dp else 0.dp,
@@ -218,13 +218,13 @@ fun InteractiveWeekCalendarStrip(
                         style = MaterialTheme.typography.labelSmall,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = if (isSelected) Color.White.copy(alpha = 0.78f) else BitePalColors.TextSecondary
+                        color = if (isSelected) Color.White.copy(alpha = 0.78f) else NutriTrackColors.TextSecondary
                     )
                     Text(
                         text = date.dayOfMonth.toString(),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.ExtraBold,
-                        color = if (isSelected) Color.White else BitePalColors.TextPrimary
+                        color = if (isSelected) Color.White else NutriTrackColors.TextPrimary
                     )
                     Box(
                         modifier = Modifier
@@ -232,9 +232,9 @@ fun InteractiveWeekCalendarStrip(
                             .clip(CircleShape)
                             .background(
                                 if (hasMeals) {
-                                    if (isSelected && !overGoal) BitePalColors.PrimaryEmeraldBright else dotColor
+                                    if (isSelected && !overGoal) NutriTrackColors.PrimaryEmeraldBright else dotColor
                                 } else {
-                                    if (isSelected) Color.White.copy(alpha = 0.25f) else BitePalColors.BorderSoft
+                                    if (isSelected) Color.White.copy(alpha = 0.25f) else NutriTrackColors.BorderSoft
                                 }
                             )
                     )
@@ -262,15 +262,15 @@ fun CaloriesLeftAndMacrosCard(
     val isOver = diff < 0
 
     val ringColors = when {
-        isOver -> listOf(BitePalColors.HeartPink, BitePalColors.AccentCoral)
-        rawProgress >= 0.85f -> listOf(BitePalColors.XpGold, BitePalColors.PrimaryEmeraldBright)
-        else -> listOf(BitePalColors.PrimaryEmeraldBright, Color(0xFF34D399))
+        isOver -> listOf(NutriTrackColors.HeartPink, NutriTrackColors.AccentCoral)
+        rawProgress >= 0.85f -> listOf(NutriTrackColors.XpGold, NutriTrackColors.PrimaryEmeraldBright)
+        else -> listOf(NutriTrackColors.PrimaryEmeraldBright, Color(0xFF34D399))
     }
 
     Card(
         shape = RoundedCornerShape(28.dp),
-        colors = CardDefaults.cardColors(containerColor = BitePalColors.CardWhite),
-        border = BorderStroke(1.dp, BitePalColors.BorderSoft),
+        colors = CardDefaults.cardColors(containerColor = NutriTrackColors.CardWhite),
+        border = BorderStroke(1.dp, NutriTrackColors.BorderSoft),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -290,7 +290,7 @@ fun CaloriesLeftAndMacrosCard(
                         val arcSize = Size(size.width - strokePx, size.height - strokePx)
                         val topLeft = Offset(strokePx / 2f, strokePx / 2f)
                         drawArc(
-                            color = BitePalColors.SurfaceWarmMuted,
+                            color = NutriTrackColors.SurfaceWarmMuted,
                             startAngle = 0f,
                             sweepAngle = 360f,
                             useCenter = false,
@@ -315,13 +315,13 @@ fun CaloriesLeftAndMacrosCard(
                             text = "${abs(diff)}",
                             fontSize = 30.sp,
                             fontWeight = FontWeight.Black,
-                            color = if (isOver) BitePalColors.HeartPink else BitePalColors.TextPrimary
+                            color = if (isOver) NutriTrackColors.HeartPink else NutriTrackColors.TextPrimary
                         )
                         Text(
                             text = if (isOver) "kcal over" else "kcal left",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
-                            color = if (isOver) BitePalColors.HeartPink else BitePalColors.TextSecondary
+                            color = if (isOver) NutriTrackColors.HeartPink else NutriTrackColors.TextSecondary
                         )
                     }
                 }
@@ -340,43 +340,43 @@ fun CaloriesLeftAndMacrosCard(
                             text = "Daily Energy",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.ExtraBold,
-                            color = BitePalColors.TextPrimary
+                            color = NutriTrackColors.TextPrimary
                         )
                         Surface(
                             onClick = onEditGoalClick,
                             shape = RoundedCornerShape(50),
-                            color = BitePalColors.SurfaceWarmMuted
+                            color = NutriTrackColors.SurfaceWarmMuted
                         ) {
                             Text(
                                 text = "Edit",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = BitePalColors.PrimaryEmeraldDark,
+                                color = NutriTrackColors.PrimaryEmeraldDark,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                             )
                         }
                     }
 
                     EnergyStatMiniRow(
-                        dotColor = BitePalColors.PrimaryEmeraldBright,
+                        dotColor = NutriTrackColors.PrimaryEmeraldBright,
                         label = "Eaten",
                         value = "${summary.calories} kcal"
                     )
                     EnergyStatMiniRow(
-                        dotColor = BitePalColors.XpGold,
+                        dotColor = NutriTrackColors.XpGold,
                         label = "Goal",
                         value = "$calorieGoal kcal"
                     )
                     val pct = (rawProgress * 100f).roundToInt()
                     EnergyStatMiniRow(
-                        dotColor = if (isOver) BitePalColors.HeartPink else BitePalColors.WaterCyan,
+                        dotColor = if (isOver) NutriTrackColors.HeartPink else NutriTrackColors.WaterCyan,
                         label = "Progress",
                         value = "$pct%"
                     )
                 }
             }
 
-            HorizontalDivider(color = BitePalColors.BorderSoft)
+            HorizontalDivider(color = NutriTrackColors.BorderSoft)
 
             // 2x2 Macro Bento Progress Grid
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -388,14 +388,14 @@ fun CaloriesLeftAndMacrosCard(
                         label = "Protein",
                         consumedG = summary.proteinG.roundToInt(),
                         targetG = targets.proteinG,
-                        color = BitePalColors.MacroProtein,
+                        color = NutriTrackColors.MacroProtein,
                         modifier = Modifier.weight(1f)
                     )
                     MacroProgressTile(
                         label = "Carbs",
                         consumedG = summary.carbsG.roundToInt(),
                         targetG = targets.carbsG,
-                        color = BitePalColors.MacroCarbs,
+                        color = NutriTrackColors.MacroCarbs,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -407,14 +407,14 @@ fun CaloriesLeftAndMacrosCard(
                         label = "Fat",
                         consumedG = summary.fatG.roundToInt(),
                         targetG = targets.fatG,
-                        color = BitePalColors.MacroFat,
+                        color = NutriTrackColors.MacroFat,
                         modifier = Modifier.weight(1f)
                     )
                     MacroProgressTile(
                         label = "Fiber",
                         consumedG = summary.fiberG.roundToInt(),
                         targetG = targets.fiberG,
-                        color = BitePalColors.MacroFiber,
+                        color = NutriTrackColors.MacroFiber,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -447,7 +447,7 @@ private fun EnergyStatMiniRow(
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodySmall,
-                color = BitePalColors.TextSecondary,
+                color = NutriTrackColors.TextSecondary,
                 fontWeight = FontWeight.Medium
             )
         }
@@ -455,7 +455,7 @@ private fun EnergyStatMiniRow(
             text = value,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Bold,
-            color = BitePalColors.TextPrimary
+            color = NutriTrackColors.TextPrimary
         )
     }
 }
@@ -500,14 +500,14 @@ private fun MacroProgressTile(
                     style = MaterialTheme.typography.labelSmall,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = BitePalColors.TextSecondary
+                    color = NutriTrackColors.TextSecondary
                 )
             }
             Text(
                 text = "${consumedG}g / ${targetG}g",
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.ExtraBold,
-                color = BitePalColors.TextPrimary
+                color = NutriTrackColors.TextPrimary
             )
             LinearProgressIndicator(
                 progress = { progress },
@@ -536,8 +536,8 @@ fun VisualHydrationCard(
 
     Card(
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = BitePalColors.SurfaceSky),
-        border = BorderStroke(1.dp, BitePalColors.WaterCyan.copy(alpha = 0.22f)),
+        colors = CardDefaults.cardColors(containerColor = NutriTrackColors.SurfaceSky),
+        border = BorderStroke(1.dp, NutriTrackColors.WaterCyan.copy(alpha = 0.22f)),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -552,14 +552,14 @@ fun VisualHydrationCard(
                 ) {
                     Surface(
                         shape = CircleShape,
-                        color = BitePalColors.WaterCyan.copy(alpha = 0.16f),
+                        color = NutriTrackColors.WaterCyan.copy(alpha = 0.16f),
                         modifier = Modifier.size(34.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 Icons.Default.WaterDrop,
                                 contentDescription = null,
-                                tint = BitePalColors.WaterCyan,
+                                tint = NutriTrackColors.WaterCyan,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -569,7 +569,7 @@ fun VisualHydrationCard(
                             text = "Hydration Tracker",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.ExtraBold,
-                            color = BitePalColors.TextPrimary
+                            color = NutriTrackColors.TextPrimary
                         )
                         Text(
                             text = "$waterMl / $safeGoal ml",
@@ -582,13 +582,13 @@ fun VisualHydrationCard(
 
                 Surface(
                     shape = RoundedCornerShape(50),
-                    color = BitePalColors.CardWhite
+                    color = NutriTrackColors.CardWhite
                 ) {
                     Text(
                         text = "$pct%",
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.ExtraBold,
-                        color = BitePalColors.WaterCyan,
+                        color = NutriTrackColors.WaterCyan,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                     )
                 }
@@ -628,7 +628,7 @@ fun VisualHydrationCard(
                 Button(
                     onClick = { onAddWater(250) },
                     shape = RoundedCornerShape(50),
-                    colors = ButtonDefaults.buttonColors(containerColor = BitePalColors.WaterCyan),
+                    colors = ButtonDefaults.buttonColors(containerColor = NutriTrackColors.WaterCyan),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                     modifier = Modifier.weight(1f)
                 ) {
@@ -637,7 +637,7 @@ fun VisualHydrationCard(
                 OutlinedButton(
                     onClick = { onAddWater(500) },
                     shape = RoundedCornerShape(50),
-                    border = BorderStroke(1.2.dp, BitePalColors.WaterCyan),
+                    border = BorderStroke(1.2.dp, NutriTrackColors.WaterCyan),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF0369A1)),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                     modifier = Modifier.weight(1f)
@@ -647,8 +647,8 @@ fun VisualHydrationCard(
                 Surface(
                     onClick = { onAddWater(-250) },
                     shape = CircleShape,
-                    color = BitePalColors.CardWhite,
-                    border = BorderStroke(1.dp, BitePalColors.WaterCyan.copy(alpha = 0.35f)),
+                    color = NutriTrackColors.CardWhite,
+                    border = BorderStroke(1.dp, NutriTrackColors.WaterCyan.copy(alpha = 0.35f)),
                     modifier = Modifier.size(40.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -703,7 +703,7 @@ private fun WaterGlassIcon(
             drawPath(
                 waterPath,
                 brush = Brush.verticalGradient(
-                    listOf(Color(0xFF38BDF8), BitePalColors.WaterCyan),
+                    listOf(Color(0xFF38BDF8), NutriTrackColors.WaterCyan),
                     startY = waterTopY,
                     endY = bottomY
                 )
@@ -720,7 +720,7 @@ private fun WaterGlassIcon(
 
         drawPath(
             glassPath,
-            color = BitePalColors.WaterCyan.copy(alpha = 0.55f),
+            color = NutriTrackColors.WaterCyan.copy(alpha = 0.55f),
             style = Stroke(width = 2.2f)
         )
     }
@@ -735,16 +735,16 @@ fun MealSlotSectionCard(
     onDeleteMeal: (String) -> Unit
 ) {
     val slotTint = when (slot) {
-        MealSlot.BREAKFAST -> BitePalColors.SurfacePeach
-        MealSlot.LUNCH -> BitePalColors.SurfaceMint
-        MealSlot.DINNER -> BitePalColors.SurfaceLavender
-        MealSlot.SNACK -> BitePalColors.SurfaceBerry
+        MealSlot.BREAKFAST -> NutriTrackColors.SurfacePeach
+        MealSlot.LUNCH -> NutriTrackColors.SurfaceMint
+        MealSlot.DINNER -> NutriTrackColors.SurfaceLavender
+        MealSlot.SNACK -> NutriTrackColors.SurfaceBerry
     }
     val slotAccent = when (slot) {
-        MealSlot.BREAKFAST -> BitePalColors.AccentCoral
-        MealSlot.LUNCH -> BitePalColors.PrimaryEmerald
-        MealSlot.DINNER -> BitePalColors.MacroFat
-        MealSlot.SNACK -> BitePalColors.HeartPink
+        MealSlot.BREAKFAST -> NutriTrackColors.AccentCoral
+        MealSlot.LUNCH -> NutriTrackColors.PrimaryEmerald
+        MealSlot.DINNER -> NutriTrackColors.MacroFat
+        MealSlot.SNACK -> NutriTrackColors.HeartPink
     }
 
     val totalSlotCals = meals.sumOf { it.calories }
@@ -752,8 +752,8 @@ fun MealSlotSectionCard(
 
     Card(
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = BitePalColors.CardWhite),
-        border = BorderStroke(1.dp, BitePalColors.BorderSoft),
+        colors = CardDefaults.cardColors(containerColor = NutriTrackColors.CardWhite),
+        border = BorderStroke(1.dp, NutriTrackColors.BorderSoft),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -780,12 +780,12 @@ fun MealSlotSectionCard(
                             text = slot.label,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.ExtraBold,
-                            color = BitePalColors.TextPrimary
+                            color = NutriTrackColors.TextPrimary
                         )
                         Text(
                             text = if (meals.isEmpty()) "Target ~$targetSlotCals kcal" else "$totalSlotCals kcal • ${meals.size} item${if (meals.size == 1) "" else "s"}",
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (meals.isEmpty()) BitePalColors.TextSecondary else slotAccent,
+                            color = if (meals.isEmpty()) NutriTrackColors.TextSecondary else slotAccent,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
@@ -831,7 +831,7 @@ fun MealSlotSectionCard(
                     Text(
                         text = "Nothing logged for ${slot.label.lowercase()} yet — tap to snap or add a meal!",
                         style = MaterialTheme.typography.bodySmall,
-                        color = BitePalColors.TextSecondary
+                        color = NutriTrackColors.TextSecondary
                     )
                 }
             } else {
@@ -859,8 +859,8 @@ fun InsightfulMealCard(
 
     Surface(
         shape = RoundedCornerShape(18.dp),
-        color = BitePalColors.BackgroundCream.copy(alpha = 0.65f),
-        border = BorderStroke(1.dp, BitePalColors.BorderSoft),
+        color = NutriTrackColors.BackgroundCream.copy(alpha = 0.65f),
+        border = BorderStroke(1.dp, NutriTrackColors.BorderSoft),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -874,7 +874,7 @@ fun InsightfulMealCard(
                         text = meal.name,
                         style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.Bold,
-                        color = BitePalColors.TextPrimary,
+                        color = NutriTrackColors.TextPrimary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -898,7 +898,7 @@ fun InsightfulMealCard(
                         Text(
                             text = meal.quantityDescription,
                             style = MaterialTheme.typography.labelSmall,
-                            color = BitePalColors.TextSecondary,
+                            color = NutriTrackColors.TextSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -909,7 +909,7 @@ fun InsightfulMealCard(
                     Text(
                         text = "${meal.calories} kcal",
                         fontWeight = FontWeight.ExtraBold,
-                        color = BitePalColors.TextPrimary,
+                        color = NutriTrackColors.TextPrimary,
                         style = MaterialTheme.typography.titleSmall
                     )
                     IconButton(
@@ -919,7 +919,7 @@ fun InsightfulMealCard(
                         Icon(
                             Icons.Default.DeleteOutline,
                             contentDescription = "Remove meal",
-                            tint = BitePalColors.TextSecondary,
+                            tint = NutriTrackColors.TextSecondary,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -928,17 +928,17 @@ fun InsightfulMealCard(
 
             // Color-coded macro chips
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                CompactMacroChip("P ${meal.proteinGrams.toInt()}g", BitePalColors.MacroProtein)
-                CompactMacroChip("C ${meal.carbsGrams.toInt()}g", BitePalColors.MacroCarbs)
-                CompactMacroChip("F ${meal.fatGrams.toInt()}g", BitePalColors.MacroFat)
-                CompactMacroChip("Fib ${meal.fiberGrams.toInt()}g", BitePalColors.MacroFiber)
+                CompactMacroChip("P ${meal.proteinGrams.toInt()}g", NutriTrackColors.MacroProtein)
+                CompactMacroChip("C ${meal.carbsGrams.toInt()}g", NutriTrackColors.MacroCarbs)
+                CompactMacroChip("F ${meal.fatGrams.toInt()}g", NutriTrackColors.MacroFat)
+                CompactMacroChip("Fib ${meal.fiberGrams.toInt()}g", NutriTrackColors.MacroFiber)
             }
 
             if (meal.ingredients.isNotEmpty()) {
                 Text(
                     text = meal.ingredients.joinToString(" • "),
                     style = MaterialTheme.typography.labelSmall,
-                    color = BitePalColors.TextSecondary,
+                    color = NutriTrackColors.TextSecondary,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -947,12 +947,12 @@ fun InsightfulMealCard(
             if (meal.aiNotes.isNotBlank()) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = BitePalColors.CardWhite
+                    color = NutriTrackColors.CardWhite
                 ) {
                     Text(
                         text = "💡 ${meal.aiNotes}",
                         style = MaterialTheme.typography.labelSmall,
-                        color = BitePalColors.TextSecondary,
+                        color = NutriTrackColors.TextSecondary,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                     )
                 }

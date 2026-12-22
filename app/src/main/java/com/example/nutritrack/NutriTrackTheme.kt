@@ -8,7 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-object BitePalColors {
+object NutriTrackColors {
     val BackgroundCream = Color(0xFFFAF6F0)
     val CardWhite = Color(0xFFFFFFFF)
     val SurfacePeach = Color(0xFFFFF2E5)
@@ -41,37 +41,37 @@ object BitePalColors {
 }
 
 fun healthScoreColor(score: Int): Color = when {
-    score >= 80 -> BitePalColors.PrimaryEmerald
-    score >= 60 -> BitePalColors.XpGold
-    else -> BitePalColors.AccentCoral
+    score >= 80 -> NutriTrackColors.PrimaryEmerald
+    score >= 60 -> NutriTrackColors.XpGold
+    else -> NutriTrackColors.AccentCoral
 }
 
-private val BitePalColorScheme = lightColorScheme(
-    primary = BitePalColors.PrimaryEmerald,
+private val NutriTrackColorScheme = lightColorScheme(
+    primary = NutriTrackColors.PrimaryEmerald,
     onPrimary = Color.White,
-    primaryContainer = BitePalColors.SurfaceMint,
-    onPrimaryContainer = BitePalColors.PrimaryEmeraldDark,
-    secondary = BitePalColors.AccentCoral,
+    primaryContainer = NutriTrackColors.SurfaceMint,
+    onPrimaryContainer = NutriTrackColors.PrimaryEmeraldDark,
+    secondary = NutriTrackColors.AccentCoral,
     onSecondary = Color.White,
-    secondaryContainer = BitePalColors.SurfacePeach,
+    secondaryContainer = NutriTrackColors.SurfacePeach,
     onSecondaryContainer = Color(0xFF7C2D12),
-    tertiary = BitePalColors.WaterCyan,
+    tertiary = NutriTrackColors.WaterCyan,
     onTertiary = Color.White,
-    tertiaryContainer = BitePalColors.SurfaceSky,
+    tertiaryContainer = NutriTrackColors.SurfaceSky,
     onTertiaryContainer = Color(0xFF0C4A6E),
-    background = BitePalColors.BackgroundCream,
-    onBackground = BitePalColors.TextPrimary,
-    surface = BitePalColors.CardWhite,
-    onSurface = BitePalColors.TextPrimary,
-    surfaceVariant = BitePalColors.SurfaceWarmMuted,
-    onSurfaceVariant = BitePalColors.TextSecondary,
-    outline = BitePalColors.BorderSoft,
-    outlineVariant = BitePalColors.BorderSoft,
+    background = NutriTrackColors.BackgroundCream,
+    onBackground = NutriTrackColors.TextPrimary,
+    surface = NutriTrackColors.CardWhite,
+    onSurface = NutriTrackColors.TextPrimary,
+    surfaceVariant = NutriTrackColors.SurfaceWarmMuted,
+    onSurfaceVariant = NutriTrackColors.TextSecondary,
+    outline = NutriTrackColors.BorderSoft,
+    outlineVariant = NutriTrackColors.BorderSoft,
     error = Color(0xFFE11D48),
     onError = Color.White
 )
 
-private val BitePalShapes = Shapes(
+private val NutriTrackShapes = Shapes(
     small = RoundedCornerShape(12.dp),
     medium = RoundedCornerShape(20.dp),
     large = RoundedCornerShape(26.dp),
@@ -81,8 +81,8 @@ private val BitePalShapes = Shapes(
 @Composable
 fun NutriTrackTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = BitePalColorScheme,
-        shapes = BitePalShapes,
+        colorScheme = NutriTrackColorScheme,
+        shapes = NutriTrackShapes,
         content = content
     )
 }
